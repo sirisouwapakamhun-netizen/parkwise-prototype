@@ -379,13 +379,19 @@ var Component = (function () {
       // เวลาส่ง = ตอนกดนำทาง + เวลาเดินทางจากบ้าน + 10 นาที · ตอบได้ในหน้าแจ้งเตือนและล็อกสกรีน
       const statusList = acct ? (acct.notifs = acct.notifs || []) : (Store.db.guestNotifs = Store.db.guestNotifs || []);
       const THANKS = "ขอบคุณ ข้อมูลของคุณช่วยให้คนอื่นตัดสินใจได้ดีขึ้น";
-      const statusNotifs = statusList.filter((n) => !n.answered).map((n) => {
+      // แสดงเฉพาะการ์ดที่ถึงเวลาส่งแล้ว · ตอบแล้วขึ้น "ขอบคุณที่ช่วยรายงาน" แล้วหายไปภายใน 3 วิ
+      const nowMs = Date.now();
+      const statusNotifs = statusList.filter((n) => (!n.answered && n.sendAt <= nowMs) || (n.answered && nowMs - n.answeredAt < 2500)).map((n) => {
         const d = new Date(n.sendAt);
         return {
           title: "ถึง " + n.lotName + " แล้วใช่ไหม?", body: "แตะเพื่อบอกว่าที่จอดเป็นอย่างไร",
-          when: (n.sendAt > Date.now() ? "จะส่งเวลา " : "") + PW.minToStr(d.getHours() * 60 + d.getMinutes()),
+          when: "ส่งเมื่อ " + PW.minToStr(d.getHours() * 60 + d.getMinutes()),
+          thanks: !!n.answered, ask: !n.answered,
           opts: [["🟢", "ว่าง"], ["🟡", "เกือบเต็ม"], ["🔴", "เต็ม"]].map((o) => ({ icon: o[0], t: o[1], aria: o[1] + " ที่ " + n.lotName,
-            pick: () => { n.answered = o[1]; n.answeredAt = Date.now(); Store.save(); set({ prefTick: Date.now() }); this.flash(THANKS); } }))
+            pick: () => {
+              n.answered = o[1]; n.answeredAt = Date.now(); Store.save(); set({ prefTick: Date.now() });
+              setTimeout(() => this.setState({ prefTick: Date.now() }), 2600); // ซ่อนการ์ดหลังขอบคุณ
+            } }))
         };
       });
 
@@ -393,6 +399,7 @@ var Component = (function () {
       const mapsUrl = (l) => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(l.mapsQuery) + "&travelmode=driving";
       // กด "นำทาง": <a target="_blank"> เปิด Google Maps เอง · ตรงนี้จำการเดินทาง + บันทึกประวัติ
       const startNav = (l, time, place, c, followed) => {
+        for (let i = statusList.length - 1; i >= 0; i--) if (!statusList[i].answered) statusList.splice(i, 1);
         statusList.unshift({ id: "n" + Date.now(), lotId: l.id, lotName: l.name, sendAt: Date.now() + (travelMin + 10) * 60000, answered: null });
         Store.save();
         const trip = { d: "วันนี้", time: time, place: place, lotId: l.id, hrs: hours, cost: c || 0, followed: !!followed };
@@ -1227,8 +1234,6 @@ var Component = (function () {
         goAnn: () => set({ screen: "ann" }),
         sheetReport: sheetReport, home: home,
         statusNotifs: statusNotifs, hasStatusNotifs: statusNotifs.length > 0,
-        // หน้ารายละเอียด: รายงานสถานะได้เองทุกเมื่อ
-        detailStatus: [["🟢", "ว่าง"], ["🟡", "เกือบเต็ม"], ["🔴", "เต็ม"], ["🚧", "พบปิดถนน"]].map((o) => ({ icon: o[0], t: o[1], pick: () => this.flash(THANKS) })),
         nb: this.tog(nbOn), toggleNb: () => setPref("nb", !nbOn),
         aa: this.tog(allArea), toggleAa: isPlus ? () => setPref("allArea", !allArea) : upsell("เตือนทุกประกาศในย่านท่าพระจันทร์"),
         mornOpts: ["05:00", "05:30", "06:00", "06:30", "07:00"].map((x) => ext({ t: x }, this.chip(x === mornT),

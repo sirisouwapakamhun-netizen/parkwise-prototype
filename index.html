@@ -447,10 +447,6 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     <button type="button" onClick="{{detail.sim}}" class="btn-outline">จำลองค่าจอด</button>
     <button type="button" onClick="{{detail.avail}}" class="btn-outline">โอกาสที่ว่าง</button>
   </div>
-  <div class="card" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
-    <div class="label">รายงานสถานะ <span style="font-weight: 500; color: #667085">· ตอนนี้ที่จอดเป็นอย่างไร</span></div>
-    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px"><sc-for list="{{detailStatus}}" as="o" hint-placeholder-count="4"><button type="button" onClick="{{o.pick}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #1D2939; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; border-radius: 12px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-size: 18px">{{o.icon}}</span>{{o.t}}</button></sc-for></div>
-  </div>
   <div style="display: flex; gap: 8px; justify-content: center">
     <button type="button" onClick="{{detailReport}}" class="minibtn" style="min-height: 40px">แจ้งข้อมูลผิด</button>
     <button type="button" onClick="{{goHelp}}" class="minibtn" style="min-height: 40px; color: #2F6BD0; border-color: #2F6BD0">ช่วยเหลือ</button>
@@ -713,7 +709,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <sc-for list="{{statusNotifs}}" as="sn" hint-placeholder-count="1">
     <div style="border: 1px solid #B9DDF7; background: #E3F0FC; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
       <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 14px; color: #1D2939">{{sn.title}}</span><span style="font-size: 13px; color: #475467">{{sn.body}}</span><span style="font-size: 12px; color: #667085">{{sn.when}}</span></span>
-      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{sn.opts}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-label="{{o.aria}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #1D2939; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 12px; min-height: 40px">{{o.icon}} {{o.t}}</button></sc-for></div>
+      <sc-if value="{{sn.thanks}}" hint-placeholder-val="{{ false }}"><div style="font-size: 14px; font-weight: 700; color: #1B6E52; padding: 6px 0">✓ ขอบคุณที่ช่วยรายงาน</div></sc-if><sc-if value="{{sn.ask}}" hint-placeholder-val="{{ true }}"><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{sn.opts}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-label="{{o.aria}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #1D2939; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 12px; min-height: 40px">{{o.icon}} {{o.t}}</button></sc-for></div></sc-if>
     </div>
   </sc-for>
   </sc-if>
@@ -1050,7 +1046,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
         <span style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475467"><span style="width: 20px; height: 20px; border-radius: 6px; background: #2F6BD0; color: #FFFFFF; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center">P</span><span style="font-weight: 700">ParkWise</span><span style="margin-left: auto">{{sn.when}}</span></span>
         <span style="font-weight: 700; font-size: 14px; line-height: 1.45">{{sn.title}}</span>
         <span style="font-size: 13px; line-height: 1.45; color: #344054">{{sn.body}}</span>
-        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{sn.opts}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-label="{{o.aria}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #1D2939; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 12px; min-height: 40px">{{o.icon}} {{o.t}}</button></sc-for></div>
+        <sc-if value="{{sn.thanks}}" hint-placeholder-val="{{ false }}"><div style="font-size: 14px; font-weight: 700; color: #1B6E52; padding: 6px 0">✓ ขอบคุณที่ช่วยรายงาน</div></sc-if><sc-if value="{{sn.ask}}" hint-placeholder-val="{{ true }}"><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{sn.opts}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-label="{{o.aria}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #1D2939; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 12px; min-height: 40px">{{o.icon}} {{o.t}}</button></sc-for></div></sc-if>
       </div>
     </sc-for>
     <sc-for list="{{pushes}}" as="pu" hint-placeholder-count="4">
