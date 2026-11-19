@@ -189,6 +189,10 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     </sc-for>
     <sc-if value="{{home.none}}" hint-placeholder-val="{{ false }}"><div class="card" style="padding: 14px; font-size: 14px; color: #475467">ทุกลานปิดในช่วงเวลานี้ · <button type="button" onClick="{{home.all}}" class="btn-text" style="min-height: 24px">ดูทั้งหมด</button></div></sc-if>
   </div>
+  <sc-if value="{{showAds}}" hint-placeholder-val="{{ true }}"><div style="background: #FFFFFF; border: 1px dashed #D0D8E6; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px">
+    <span style="font-size: 10px; font-weight: 700; color: #667085; border: 1px solid #D0D8E6; border-radius: 6px; padding: 1px 6px; flex-shrink: 0">โฆษณา</span>
+    <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 13px; font-weight: 700; color: #1D2939">{{ad.title}}</span><span style="font-size: 12px; color: #475467">{{ad.text}}</span></span>
+  </div></sc-if>
 </div>
 </sc-if>
 
@@ -333,6 +337,10 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
       <button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 13px; border-radius: 999px; min-height: 38px; padding: 0 8px; flex-grow: 1">{{o.short}}</button>
     </sc-for>
   </div>
+  <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px">
+    <span style="font-size: 10px; font-weight: 700; color: #92400E; background: #FEF3C7; border-radius: 6px; padding: 2px 6px; flex-shrink: 0">ผู้สนับสนุน</span>
+    <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 14px; font-weight: 700; color: #1D2939">{{sponsor.name}}</span><span style="font-size: 12px; color: #475467">{{sponsor.line}} · {{sponsor.offer}}</span></span>
+  </div>
   <sc-for list="{{scored}}" as="lot" hint-placeholder-count="6">
     <div style="border: {{lot.border}}; background: #FFFFFF; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
       <button type="button" onClick="{{lot.open}}" style="border: none; background: transparent; color: #344054; font: inherit; cursor: pointer; text-align: left; padding: 0; display: flex; align-items: center; gap: 12px">
@@ -360,6 +368,10 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     <button type="button" onClick="{{goAvail}}" class="btn-outline">โอกาสที่ว่าง</button>
   </div>
   <button type="button" onClick="{{goMap}}" class="btn-primary">ดูแผนที่ทั้งหมด</button>
+  <sc-if value="{{showAds}}" hint-placeholder-val="{{ true }}"><div style="background: #FFFFFF; border: 1px dashed #D0D8E6; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px">
+    <span style="font-size: 10px; font-weight: 700; color: #667085; border: 1px solid #D0D8E6; border-radius: 6px; padding: 1px 6px; flex-shrink: 0">โฆษณา</span>
+    <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 13px; font-weight: 700; color: #1D2939">{{ad.title}}</span><span style="font-size: 12px; color: #475467">{{ad.text}}</span></span>
+  </div></sc-if>
 </div>
 </sc-if>
 
@@ -486,9 +498,10 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
 <sc-if value="{{isHistory}}" hint-placeholder-val="{{ false }}">
 <div style="padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 14px">
   <h1 style="margin: 0; font-family: 'LINE Seed Sans TH', 'Noto Sans Thai', sans-serif; font-weight: 700; font-size: 24px; color: #1D2939">{{histTitle}}</h1>
-  <div role="tablist" aria-label="มุมมอง" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: #E6ECF5; border-radius: 999px; padding: 4px">
+  <div role="tablist" aria-label="มุมมอง" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: #E6ECF5; border-radius: 999px; padding: 4px">
     <button type="button" role="tab" aria-selected="{{htabs.list.sel}}" onClick="{{hList}}" style="border: none; background: {{htabs.list.bg}}; color: {{htabs.list.fg}}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 999px; min-height: 40px">รายการ</button>
     <button type="button" role="tab" aria-selected="{{htabs.month.sel}}" onClick="{{hMonth}}" style="border: none; background: {{htabs.month.bg}}; color: {{htabs.month.fg}}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 999px; min-height: 40px">รายเดือน</button>
+    <button type="button" role="tab" aria-selected="{{htabs.year.sel}}" onClick="{{hYear}}" style="border: none; background: {{htabs.year.bg}}; color: {{htabs.year.fg}}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 999px; min-height: 40px">{{yearTabLabel}}</button>
   </div>
 
   <sc-if value="{{isHList}}" hint-placeholder-val="{{ true }}">
@@ -555,6 +568,20 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     <button type="button" onClick="{{hList}}" style="border: none; background: #2F6BD0; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; border-radius: 999px; height: 54px; width: 100%">ดูรายการทั้งหมด</button>
   </div>
   </sc-if>
+  <sc-if value="{{isHYear}}" hint-placeholder-val="{{ false }}">
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end">
+        <div style="display: flex; flex-direction: column"><span style="font-size: 13px; color: #667085">ค่าใช้จ่ายทั้งหมด {{year.label}}</span><span class="disp" style="font-weight: 700; font-size: 32px; color: #1D2939">฿{{year.total}}</span></div>
+        <span style="font-size: 13px; color: #475467">เฉลี่ย ฿{{year.avg}}/เดือน</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; align-items: end; height: 108px">
+        <sc-for list="{{year.months}}" as="m" hint-placeholder-count="11"><div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: 100%"><span style="width: 70%; height: {{m.h}}px; background: {{m.bg}}; border-radius: 6px 6px 2px 2px"></span><span style="font-size: 9px; color: #667085">{{m.m}}</span></div></sc-for>
+      </div>
+    </div>
+    <a href="{{year.csvHref}}" download="{{year.csvName}}" onClick="{{year.exported}}" class="navbtn-primary">ส่งออก CSV</a>
+  </div>
+  </sc-if>
 </div>
 </sc-if>
 
@@ -565,7 +592,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     <div style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0">
       <sc-if value="{{profile.editing}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 6px; align-items: center"><input id="nick" type="text" value="{{profile.nick}}" onChange="{{profile.onNick}}" aria-label="ชื่อเล่น" class="field" style="height: 44px"><button type="button" onClick="{{profile.saveNick}}" class="minibtn" style="min-height: 40px; color: #2F6BD0; border-color: #2F6BD0">บันทึก</button></div></sc-if>
       <sc-if value="{{profile.notEditing}}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 6px"><h1 style="margin: 0; font-family: 'LINE Seed Sans TH', 'Noto Sans Thai', sans-serif; font-weight: 700; font-size: 21px; color: #1D2939">{{userName}}</h1><button type="button" onClick="{{profile.startEdit}}" aria-label="แก้ไขชื่อเล่น" style="border: none; background: transparent; cursor: pointer; font-size: 16px; min-width: 36px; min-height: 36px">✏️</button></div></sc-if>
-      <span style="font-size: 13px; color: #667085">{{userHandle}}</span>
+      <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #667085">{{userHandle}}<sc-if value="{{plus.isPlus}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 800; color: #FFFFFF; background: linear-gradient(90deg, #2F6BD0, #7A5AF8); border-radius: 999px; padding: 2px 8px">Plus</span></sc-if></span>
     </div>
     <button type="button" onClick="{{goSettings}}" aria-label="ตั้งค่า" style="border: 1px solid #E4E9F2; background: #FFFFFF; color: #344054; cursor: pointer; width: 44px; height: 44px; border-radius: 999px; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3"></path><path d="M12 18.5v3"></path><path d="M2.5 12h3"></path><path d="M18.5 12h3"></path><path d="M5.3 5.3l2.1 2.1"></path><path d="M16.6 16.6l2.1 2.1"></path><path d="M5.3 18.7l2.1-2.1"></path><path d="M16.6 7.4l2.1-2.1"></path></svg></button>
   </div>
@@ -606,6 +633,20 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     </div>
   </div>
   <div style="background: #DDF2EA; border: 1px solid #A9DCC8; border-radius: 16px; padding: 14px; display: flex; gap: 10px; align-items: flex-start"><span style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 999px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #1B6E52; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg></span><div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.6; color: #1B5641"><span style="font-weight: 700">สิ่งที่ AI เรียนรู้จากคุณ</span><span>{{learned}}</span></div></div>
+  <button type="button" onClick="{{plus.open}}" style="border: none; background: linear-gradient(135deg, #1E3A6E, #2F6BD0 60%, #7A5AF8); color: #FFFFFF; font: inherit; cursor: pointer; border-radius: 18px; padding: 14px 16px; display: flex; align-items: center; gap: 10px; text-align: left">
+    <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span class="disp" style="font-weight: 800; font-size: 17px">ParkWise Plus</span>
+      <sc-if value="{{plus.notPlus}}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; opacity: 0.92">ไม่มีโฆษณา · ดูล่วงหน้า 7 วัน · ทดลองฟรี 7 วัน</span></sc-if>
+      <sc-if value="{{plus.isPlus}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; opacity: 0.92">{{plus.planText}} · จัดการแพ็กเกจ / ยกเลิก</span></sc-if></span>
+    <span style="font-size: 13px; font-weight: 700; background: rgba(255, 255, 255, 0.2); border-radius: 999px; padding: 6px 12px">ดู</span>
+  </button>
+  <div class="card" style="padding: 6px 12px 6px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px">
+    <span style="display: flex; flex-direction: column"><span style="font-size: 14px; color: #1D2939">เวลาเดินทางจากบ้านถึงลานจอด</span><span style="font-size: 12px; color: #667085">ใช้คำนวณเวลาออกจากบ้านและเวลาถามสถานะที่จอด</span></span>
+    <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0">
+      <button type="button" onClick="{{travelDec}}" aria-label="ลดเวลาเดินทาง" style="border: none; background: #EEF5FD; color: #1D2939; font: inherit; font-size: 18px; cursor: pointer; width: 40px; height: 40px; border-radius: 10px">−</button>
+      <span style="font-size: 14px; font-weight: 600; min-width: 54px; text-align: center">{{travelMin}} นาที</span>
+      <button type="button" onClick="{{travelInc}}" aria-label="เพิ่มเวลาเดินทาง" style="border: none; background: #EEF5FD; color: #1D2939; font: inherit; font-size: 18px; cursor: pointer; width: 40px; height: 40px; border-radius: 10px">+</button>
+    </div>
+  </div>
   <div class="card" style="padding: 0 14px; display: flex; flex-direction: column">
     <button type="button" onClick="{{profile.changePw}}" style="border: none; border-bottom: 1px solid #EEF2F7; background: transparent; color: #344054; font: inherit; cursor: pointer; min-height: 56px; padding: 0; display: flex; align-items: center; text-align: left; font-size: 15px">เปลี่ยนรหัสผ่าน</button>
     <button type="button" onClick="{{logout}}" style="border: none; background: transparent; color: #B42318; font: inherit; cursor: pointer; min-height: 56px; padding: 0; display: flex; align-items: center; text-align: left; font-size: 15px">ออกจากระบบ</button>
@@ -674,6 +715,75 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   </div>
 </div>
 </sc-if>
+
+<sc-if value="{{isPlusScreen}}" hint-placeholder-val="{{ false }}">
+<div class="screen">
+  <div class="topbar"><button type="button" onClick="{{goProfile}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">ParkWise Plus</h1></div></div>
+  <div style="background: linear-gradient(135deg, #1E3A6E, #2F6BD0 60%, #7A5AF8); color: #FFFFFF; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+    <span class="disp" style="font-weight: 800; font-size: 22px">วางแผนล่วงหน้าได้ไกลขึ้น ไม่มีโฆษณา</span>
+    <span style="font-size: 14px; opacity: 0.92">แจ้งเตือนเวลาออกจากบ้านทุกเช้า ตารางรายสัปดาห์ และสรุปค่าใช้จ่ายทั้งปี</span>
+  </div>
+  <div class="card" style="padding: 6px 8px">
+    <div role="table" aria-label="เทียบฟรีกับ Plus" style="display: flex; flex-direction: column; font-size: 12px; line-height: 1.45">
+      <div role="row" style="display: grid; grid-template-columns: 42% 29% 29%; border-bottom: 1px solid #E4E9F2; font-weight: 700; color: #475467"><span role="columnheader" style="padding: 8px 6px">ฟีเจอร์</span><span role="columnheader" style="padding: 8px 6px; text-align: center">ฟรี</span><span role="columnheader" style="padding: 8px 6px; text-align: center; color: #2F6BD0">Plus</span></div>
+      <sc-for list="{{plus.rows}}" as="r" hint-placeholder-count="9"><div role="row" style="display: grid; grid-template-columns: 42% 29% 29%; background: {{r.bg}}; color: #344054"><span role="cell" style="padding: 8px 6px">{{r.f}}</span><span role="cell" style="padding: 8px 6px; text-align: center">{{r.free}}</span><span role="cell" style="padding: 8px 6px; text-align: center; font-weight: 700; color: #1F5BB8">{{r.plus}}</span></div></sc-for>
+    </div>
+  </div>
+  <sc-if value="{{plus.notPlus}}" hint-placeholder-val="{{ true }}">
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{plus.plans}}" as="pl" hint-placeholder-count="2"><button type="button" onClick="{{pl.pick}}" aria-pressed="{{pl.pressed}}" style="border: {{pl.border}}; background: {{pl.bg}}; color: #1D2939; font: inherit; cursor: pointer; border-radius: 16px; padding: 12px; text-align: left; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #475467">{{pl.t}}</span><span class="disp" style="font-weight: 800; font-size: 22px">{{pl.p}}<span style="font-size: 13px; font-weight: 500; color: #667085">{{pl.per}}</span></span><span style="font-size: 12px; color: #1B6E52; font-weight: 600">{{pl.note}}</span></button></sc-for>
+  </div>
+  <button type="button" onClick="{{plus.start}}" class="btn-primary">ทดลองฟรี 7 วัน</button>
+  <div style="text-align: center; font-size: 12px; color: #667085">{{plus.priceLine}} · ยกเลิกได้ทุกเมื่อในหน้าโปรไฟล์</div>
+  </sc-if>
+  <sc-if value="{{plus.isPlus}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{plus.manage}}" class="btn-primary">จัดการแพ็กเกจ</button></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isPay}}" hint-placeholder-val="{{ false }}">
+<div class="screen">
+  <div class="topbar"><button type="button" onClick="{{plus.open}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">ชำระเงิน</h1></div></div>
+  <div class="label">เลือกแพ็กเกจ</div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{plus.plans}}" as="pl" hint-placeholder-count="2"><button type="button" onClick="{{pl.pick}}" aria-pressed="{{pl.pressed}}" style="border: {{pl.border}}; background: {{pl.bg}}; color: #1D2939; font: inherit; cursor: pointer; border-radius: 16px; padding: 12px; text-align: left; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #475467">{{pl.t}}</span><span class="disp" style="font-weight: 800; font-size: 22px">{{pl.p}}<span style="font-size: 13px; font-weight: 500; color: #667085">{{pl.per}}</span></span><span style="font-size: 12px; color: #1B6E52; font-weight: 600">{{pl.note}}</span></button></sc-for>
+  </div>
+  <div class="label">วิธีชำระเงิน</div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <sc-for list="{{plus.methods}}" as="m" hint-placeholder-count="3"><button type="button" onClick="{{m.pick}}" aria-pressed="{{m.pressed}}" style="border: 1.5px solid {{m.border}}; background: #FFFFFF; color: #1D2939; font: inherit; cursor: pointer; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left"><span style="font-size: 18px; color: #2F6BD0">{{m.dot}}</span><span style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 15px">{{m.t}}</span><span style="font-size: 12px; color: #667085">{{m.d}}</span></span></button></sc-for>
+  </div>
+  <sc-if value="{{plus.isPromptPay}}" hint-placeholder-val="{{ false }}"><div class="card" style="padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+    <svg viewBox="0 0 120 120" width="132" height="132" aria-label="QR PromptPay"><rect width="120" height="120" fill="#FFFFFF"></rect><g fill="#1D2939"><rect x="8" y="8" width="30" height="30"></rect><rect x="82" y="8" width="30" height="30"></rect><rect x="8" y="82" width="30" height="30"></rect><rect x="14" y="14" width="18" height="18" fill="#FFFFFF"></rect><rect x="88" y="14" width="18" height="18" fill="#FFFFFF"></rect><rect x="14" y="88" width="18" height="18" fill="#FFFFFF"></rect><rect x="19" y="19" width="8" height="8"></rect><rect x="93" y="19" width="8" height="8"></rect><rect x="19" y="93" width="8" height="8"></rect><rect x="46" y="10" width="8" height="8"></rect><rect x="60" y="18" width="8" height="8"></rect><rect x="48" y="30" width="8" height="8"></rect><rect x="46" y="48" width="8" height="8"></rect><rect x="62" y="44" width="10" height="8"></rect><rect x="80" y="48" width="8" height="8"></rect><rect x="96" y="56" width="10" height="8"></rect><rect x="10" y="50" width="8" height="8"></rect><rect x="26" y="60" width="8" height="8"></rect><rect x="52" y="64" width="8" height="10"></rect><rect x="70" y="70" width="8" height="8"></rect><rect x="86" y="84" width="8" height="8"></rect><rect x="100" y="96" width="10" height="10"></rect><rect x="50" y="88" width="8" height="8"></rect><rect x="64" y="100" width="10" height="8"></rect></g></svg>
+    <span style="font-size: 12px; color: #667085">สแกนเพื่อยืนยันการทดลองใช้ (ไม่มีการตัดเงินระหว่างทดลอง)</span>
+  </div></sc-if>
+  <div style="text-align: center; font-size: 13px; color: #475467">{{plus.priceLine}}</div>
+  <button type="button" onClick="{{plus.subscribe}}" class="btn-primary">เริ่มทดลองฟรี 7 วัน</button>
+  <div style="text-align: center; font-size: 12px; color: #667085">เดโม: ไม่มีการตัดเงินจริง</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isPaySuccess}}" hint-placeholder-val="{{ false }}">
+<div style="min-height: 844px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 14px; background: #F7F9FC; text-align: center">
+  <span style="align-self: center; width: 96px; height: 96px; border-radius: 999px; background: #DDF2EA; display: flex; align-items: center; justify-content: center; font-size: 46px">✓</span>
+  <h1 class="disp" style="margin: 0; font-weight: 800; font-size: 24px; color: #1D2939">ยินดีต้อนรับสู่ ParkWise Plus</h1>
+  <p style="margin: 0; font-size: 14px; line-height: 1.7; color: #475467">{{plus.trialText}}<br>โฆษณาหายแล้ว และปลดล็อกฟีเจอร์ Plus ทั้งหมด</p>
+  <button type="button" onClick="{{plus.done}}" class="btn-primary">กลับหน้าแรก</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isPlusManage}}" hint-placeholder-val="{{ false }}">
+<div class="screen">
+  <div class="topbar"><button type="button" onClick="{{goProfile}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">จัดการแพ็กเกจ</h1></div></div>
+  <div class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: center; gap: 8px"><span class="disp" style="font-weight: 800; font-size: 18px; color: #1D2939">ParkWise</span><span style="font-size: 11px; font-weight: 800; color: #FFFFFF; background: linear-gradient(90deg, #2F6BD0, #7A5AF8); border-radius: 999px; padding: 2px 8px">Plus</span></div>
+    <div class="row"><span style="color: #667085">แพ็กเกจ</span><span style="font-weight: 600; text-align: right">{{plus.planText}}</span></div>
+    <div class="row"><span style="color: #667085">ชำระผ่าน</span><span style="font-weight: 600">{{plus.methodText}}</span></div>
+    <div style="font-size: 13px; color: #475467">{{plus.trialText}}</div>
+  </div>
+  <button type="button" onClick="{{plus.switchPlan}}" class="btn-outline" style="flex-grow: 0">{{plus.switchText}}</button>
+  <button type="button" onClick="{{plus.askCancel}}" class="btn-text" style="color: #B42318; font-size: 15px">ยกเลิกแพ็กเกจ</button>
+</div>
+</sc-if>
+
 
 <sc-if value="{{isOtp}}" hint-placeholder-val="{{ false }}">
 <div class="screen">
@@ -834,13 +944,17 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
 <sc-if value="{{isNotifSettings}}" hint-placeholder-val="{{ false }}">
 <div class="screen">
   <div class="topbar"><button type="button" onClick="{{goNotif}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">ตั้งค่าแจ้งเตือน</h1></div></div>
-  <div class="label">ปิดถนน / ปิดพื้นที่</div>
+  <div class="label">ปิดถนน / ปิดพื้นที่ (สถานที่โปรดทุกแห่ง)</div>
   <div class="card" style="padding: 4px 12px 4px 14px; display: flex; flex-direction: column">
-    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; border-bottom: 1px solid #EEF2F7"><span style="display: flex; flex-direction: column"><span style="font-size: 15px">เตือนคืนก่อน (20:00)</span><span style="font-size: 12px; color: #667085">ถ้าพรุ่งนี้มีปิดถนนแถวที่จอดของคุณ</span></span><button type="button" onClick="{{toggleNb}}" aria-pressed="{{nb.pressed}}" aria-label="เตือนคืนก่อน" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; width: 56px; height: 44px; display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0"><span style="width: 50px; height: 28px; border-radius: 999px; background: {{nb.track}}; display: flex; align-items: center; justify-content: {{nb.just}}; padding: 3px; box-sizing: border-box"><span style="width: 22px; height: 22px; border-radius: 999px; background: #FFFFFF"></span></span></button></div>
-    <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid #EEF2F7"><span style="font-size: 15px">เวลาเตือนเช้าวันที่มีประกาศ</span>
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; border-bottom: 1px solid #EEF2F7"><span style="display: flex; flex-direction: column"><span style="font-size: 15px">เตือนคืนก่อน (20:00)</span><span style="font-size: 12px; color: #667085">ถ้าพรุ่งนี้มีปิดถนนแถวสถานที่โปรดของคุณ</span></span><button type="button" onClick="{{toggleNb}}" aria-pressed="{{nb.pressed}}" aria-label="เตือนคืนก่อน" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; width: 56px; height: 44px; display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0"><span style="width: 50px; height: 28px; border-radius: 999px; background: {{nb.track}}; display: flex; align-items: center; justify-content: {{nb.just}}; padding: 3px; box-sizing: border-box"><span style="width: 22px; height: 22px; border-radius: 999px; background: #FFFFFF"></span></span></button></div>
+    <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid #EEF2F7"><span style="font-size: 15px">เวลาเตือนเช้าวันที่มีประกาศ{{lockPlus}}</span><span style="font-size: 12px; color: #667085; margin-top: -6px">บัญชีฟรีเตือน 06:00 · Plus ตั้งเวลาเองได้</span>
       <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px"><sc-for list="{{mornOpts}}" as="o" hint-placeholder-count="5"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 13px; border-radius: 10px; min-height: 40px; padding: 0">{{o.t}}</button></sc-for></div>
     </div>
-    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px"><span style="display: flex; flex-direction: column"><span style="font-size: 15px">แจ้งทุกประกาศในย่านท่าพระจันทร์</span><span style="font-size: 12px; color: #667085">ปิดไว้ = แจ้งเฉพาะที่กระทบที่จอดประจำ/สถานที่โปรด</span></span><button type="button" onClick="{{toggleAa}}" aria-pressed="{{aa.pressed}}" aria-label="แจ้งทุกประกาศในย่านท่าพระจันทร์" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; width: 56px; height: 44px; display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0"><span style="width: 50px; height: 28px; border-radius: 999px; background: {{aa.track}}; display: flex; align-items: center; justify-content: {{aa.just}}; padding: 3px; box-sizing: border-box"><span style="width: 22px; height: 22px; border-radius: 999px; background: #FFFFFF"></span></span></button></div>
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px"><span style="display: flex; flex-direction: column"><span style="font-size: 15px">แจ้งทุกประกาศในย่านท่าพระจันทร์{{lockPlus}}</span><span style="font-size: 12px; color: #667085">ปิดไว้ = แจ้งเฉพาะที่กระทบสถานที่โปรด/ที่จอดประจำ · Plus เตือนล่วงหน้า 3 วัน</span></span><button type="button" onClick="{{toggleAa}}" aria-pressed="{{aa.pressed}}" aria-label="แจ้งทุกประกาศในย่านท่าพระจันทร์" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; width: 56px; height: 44px; display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0"><span style="width: 50px; height: 28px; border-radius: 999px; background: {{aa.track}}; display: flex; align-items: center; justify-content: {{aa.just}}; padding: 3px; box-sizing: border-box"><span style="width: 22px; height: 22px; border-radius: 999px; background: #FFFFFF"></span></span></button></div>
+  </div>
+  <div class="label">ออกจากบ้าน</div>
+  <div class="card" style="padding: 4px 12px 4px 14px; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px"><span style="display: flex; flex-direction: column"><span style="font-size: 15px">แจ้งเตือน “ออกจากบ้านกี่โมงดี” ทุกเช้า{{lockLeave}}</span><span style="font-size: 12px; color: #667085">เวลาเดินทางจากบ้าน {{travelMin}} นาที (แก้ได้ในโปรไฟล์)</span></span><button type="button" onClick="{{toggleLeave}}" aria-pressed="{{leave.pressed}}" aria-label="แจ้งเตือนออกจากบ้าน" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; width: 56px; height: 44px; display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0"><span style="width: 50px; height: 28px; border-radius: 999px; background: {{leave.track}}; display: flex; align-items: center; justify-content: {{leave.just}}; padding: 3px; box-sizing: border-box"><span style="width: 22px; height: 22px; border-radius: 999px; background: #FFFFFF"></span></span></button></div>
   </div>
   <div class="label">การจอด</div>
   <div class="card" style="padding: 4px 12px 4px 14px; display: flex; flex-direction: column">
@@ -888,6 +1002,18 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <div style="font-size: 14px; line-height: 1.6; color: #475467">{{guestSheet.text}}</div>
   <button type="button" onClick="{{guestSheet.login}}" class="btn-primary">เข้าสู่ระบบ / สมัครฟรี</button>
   <button type="button" onClick="{{guestSheet.close}}" class="btn-text" style="color: #475467; font-size: 14px">ไว้ทีหลัง</button>
+</div></div></sc-if>
+<sc-if value="{{upsellSheet}}" hint-placeholder-val="{{ false }}"><div class="sheetbg"><div class="sheet" role="dialog" aria-label="ParkWise Plus">
+  <div style="display: flex; align-items: center; gap: 8px"><span class="disp" style="font-weight: 700; font-size: 18px; color: #1D2939">ฟีเจอร์ของ ParkWise</span><span style="font-size: 11px; font-weight: 800; color: #FFFFFF; background: linear-gradient(90deg, #2F6BD0, #7A5AF8); border-radius: 999px; padding: 2px 8px">Plus</span></div>
+  <div style="font-size: 14px; line-height: 1.6; color: #475467">🔒 {{upsellSheet.feature}} ใช้ได้กับ ParkWise Plus · ฿29/เดือน ทดลองฟรี 7 วัน</div>
+  <button type="button" onClick="{{upsellSheet.go}}" class="btn-primary">ดู ParkWise Plus</button>
+  <button type="button" onClick="{{upsellSheet.close}}" class="btn-text" style="color: #475467; font-size: 14px">ไว้ทีหลัง</button>
+</div></div></sc-if>
+<sc-if value="{{confirmCancel}}" hint-placeholder-val="{{ false }}"><div class="sheetbg"><div class="sheet" role="dialog" aria-label="ยืนยันยกเลิกแพ็กเกจ">
+  <div class="disp" style="font-weight: 700; font-size: 18px; color: #1D2939">ยกเลิก ParkWise Plus?</div>
+  <div style="font-size: 14px; line-height: 1.6; color: #475467">บัญชีจะกลับเป็นแบบฟรี มีโฆษณาแบนเนอร์เล็ก และดูล่วงหน้าได้ถึงพรุ่งนี้</div>
+  <button type="button" onClick="{{plus.cancel}}" class="btn-primary" style="background: #B42318">ยืนยันยกเลิก</button>
+  <button type="button" onClick="{{plus.keep}}" class="btn-text" style="color: #475467; font-size: 14px">ใช้ Plus ต่อ</button>
 </div></div></sc-if>
 <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 96px; background: #1E3A6E; color: #FFFFFF; border-radius: 14px; padding: 13px 16px; font-size: 14px; display: flex; align-items: center; gap: 10px"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 11l18-8-8 18-2-8z"></path></svg>{{toast}}</div></sc-if>
 <sc-if value="{{showNav}}" hint-placeholder-val="{{ false }}"><nav aria-label="เมนูหลัก" style="flex-shrink: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E4E9F2; padding: 4px 6px 16px"><button type="button" onClick="{{goHome}}" aria-current="{{nav.home.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.home.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M3 11l9-7 9 7"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-5h4v5"></path></svg><span style="font-size: 12px; font-weight: {{nav.home.fw}}">หน้าแรก</span></button><button type="button" onClick="{{goHistory}}" aria-current="{{nav.history.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.history.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M4 12a8 8 0 1 0 2.4-5.7"></path><path d="M4 4v4h4"></path><path d="M12 8v4l3 2"></path></svg><span style="font-size: 12px; font-weight: {{nav.history.fw}}">ประวัติ</span></button><button type="button" onClick="{{goNotif}}" aria-current="{{nav.notif.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.notif.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"></path><path d="M10 20.5a2 2 0 0 0 4 0"></path></svg><span style="position: absolute; top: 8px; right: calc(50% - 16px); width: 8px; height: 8px; border-radius: 999px; background: #E0587F; border: 2px solid #FFFFFF"></span><span style="font-size: 12px; font-weight: {{nav.notif.fw}}">แจ้งเตือน</span></button><button type="button" onClick="{{goProfile}}" aria-current="{{nav.profile.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.profile.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg><span style="font-size: 12px; font-weight: {{nav.profile.fw}}">โปรไฟล์</span></button></nav></sc-if>

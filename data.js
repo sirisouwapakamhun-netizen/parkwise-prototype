@@ -326,6 +326,24 @@
   var monthsHistory = [{ m: "ส.ค.", v: 520 }, { m: "ก.ย.", v: 640 }, { m: "ต.ค.", v: 480 }];
   var currentMonthLabel = { short: "พ.ย.", long: "พฤศจิกายน 2026" };
 
+  // ค่าใช้จ่ายรายเดือนทั้งปี (simulated) ใช้ในแท็บ "ทั้งปี" ของ Plus · เดือนปัจจุบันแอปคำนวณจาก trips
+  var yearHistory = { year: 2026, months: [
+    { m: "ม.ค.", v: 410 }, { m: "ก.พ.", v: 560 }, { m: "มี.ค.", v: 390 }, { m: "เม.ย.", v: 220 }, { m: "พ.ค.", v: 300 },
+    { m: "มิ.ย.", v: 610 }, { m: "ก.ค.", v: 700 }, { m: "ส.ค.", v: 520 }, { m: "ก.ย.", v: 640 }, { m: "ต.ค.", v: 480 }
+  ], ...SIM, note: "ตัวอย่างสำหรับเดโม (ส.ค.–ต.ค. ตรงกับ monthsHistory)" };
+
+  /* ---------- โฆษณาและผู้สนับสนุน (simulated ทั้งหมด · ชื่อสมมติ ไม่ใช่แบรนด์จริง) ----------
+   * ads      = แบนเนอร์เล็กท้ายหน้าแรก/หน้าเปรียบเทียบ (เฉพาะบัญชีฟรี) หมุนตามวัน
+   * sponsor  = ลานจอดผู้สนับสนุน แสดงเป็นการ์ดแยกบนสุด ไม่มีผลต่ออันดับและการ์ด AI
+   */
+  var ads = [
+    { title: "ร้านกาแฟหน้ามอ", text: "ลด 10% เมื่อแสดงแอป ParkWise ที่เคาน์เตอร์", ...SIM },
+    { title: "ร้านถ่ายเอกสารริมน้ำ", text: "ปริ้นต์ขาวดำแผ่นละ 50 สตางค์ สำหรับนักศึกษา", ...SIM },
+    { title: "ข้าวแกงป้าท่าช้าง", text: "ซื้อครบ 2 จาน แถมน้ำเปล่า 1 ขวด", ...SIM }
+  ];
+  var sponsor = { name: "ลานจอดรถบ้านริมน้ำ (สมมติ)", displayName: "ลานจอดรถบ้านริมน้ำ", walkMin: 9, priceText: "฿20/ชม.", hoursText: "07:00–20:00",
+    offer: "จอดครบ 3 ชม. ฟรีน้ำดื่ม 1 ขวด", ...SIM, note: "ลานสมมติเพื่อสาธิตพื้นที่ผู้สนับสนุน" };
+
   /* ---------- ช่องทางช่วยเหลือ ---------- */
   var help = {
     trafficHotline: { number: "1197", text: "สายด่วนจราจร บช.น. (24 ชม.)", ...REAL.thaipbs_close_1115 }
@@ -334,6 +352,7 @@
   window.PW_DATA = {
     checked: CHECKED, sources: REAL, lots: lots, densityMeta: densityMeta, density: density,
     closures: closures, places: places, user: user, trips: trips,
-    monthsHistory: monthsHistory, currentMonthLabel: currentMonthLabel, help: help
+    monthsHistory: monthsHistory, currentMonthLabel: currentMonthLabel, help: help,
+    yearHistory: yearHistory, ads: ads, sponsor: sponsor
   };
 })();
