@@ -38,6 +38,15 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
 .navbtn{display:flex;align-items:center;justify-content:center;gap:4px;border:1.5px solid #2F6BD0;background:#FFFFFF;color:#2F6BD0;font-size:13px;font-weight:700;border-radius:999px;min-height:40px;padding:0 12px;text-decoration:none;flex-shrink:0;box-sizing:border-box}
 .navbtn-primary{display:flex;align-items:center;justify-content:center;gap:8px;background:#2F6BD0;color:#FFFFFF;font-size:16px;font-weight:600;border-radius:999px;height:54px;width:100%;text-decoration:none}
 .sheet{width:100%;background:#FFFFFF;border-radius:24px 24px 0 0;padding:18px 16px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
+.field{width:100%;box-sizing:border-box;border:1.5px solid #D0D8E6;background:#FFFFFF;border-radius:14px;height:52px;padding:0 14px;font:inherit;font-size:16px;color:#1D2939;outline:none}
+.field:focus{border-color:#2F6BD0}
+.ferr{font-size:13px;line-height:1.5;color:#B42318}
+.pwrow{position:relative}
+.pwrow .field{padding-right:72px}
+.eye{position:absolute;right:6px;top:4px;height:44px;min-width:56px;border:none;background:transparent;color:#2F6BD0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.otpbox{width:100%;box-sizing:border-box;height:56px;border:1.5px solid #D0D8E6;border-radius:12px;text-align:center;font:inherit;font-size:22px;font-weight:700;color:#1D2939;background:#FFFFFF;outline:none}
+.otpbox:focus{border-color:#2F6BD0}
+.sel{box-sizing:border-box;height:48px;border:1.5px solid #D0D8E6;border-radius:12px;background:#FFFFFF;font:inherit;font-size:16px;color:#1D2939;padding:0 10px}
 </style>
 </head>
 <body>
@@ -104,19 +113,28 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
 </sc-if>
 
 <sc-if value="{{isLogin}}" hint-placeholder-val="{{ false }}">
-<div style="height: 844px; box-sizing: border-box; padding: 0 28px 32px; display: flex; flex-direction: column; background: #F7F9FC">
-  <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px">
+<div style="min-height: 844px; box-sizing: border-box; padding: 0 28px 28px; display: flex; flex-direction: column; background: #F7F9FC">
+  <div style="flex-grow: 1; min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px">
     <svg viewBox="0 0 120 120" width="92" height="92" aria-hidden="true" style="flex-shrink: 0"><rect x="0" y="0" width="120" height="120" rx="30" fill="#CFE6F9"></rect><path d="M0 96h120v-6c0 16-14 30-30 30H30C14 120 0 106 0 90z" fill="#E6F1FD"></path><g transform="translate(40.5 6) scale(1.0)"><path d="M20 0c-11 0-19.5 8.3-19.5 18.6 0 13.4 19.5 31 19.5 31s19.5-17.6 19.5-31C39.5 8.3 31 0 20 0z" fill="#3F7FE0"></path><path d="M15 30V10h6.5a5.8 5.8 0 0 1 0 11.6H15" style="fill: none; stroke: #FFFFFF; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round"></path></g><g transform="translate(22 57) scale(1.0)"><rect x="7" y="41" width="15" height="12" rx="4.5" fill="#1E3A6E"></rect><rect x="54" y="41" width="15" height="12" rx="4.5" fill="#1E3A6E"></rect><path d="M12 17l6.5-12.5a8 8 0 0 1 7-4.3h25a8 8 0 0 1 7 4.3L64 17z" fill="#3F7FE0"></path><path d="M23 15l4-7.5h22l4 7.5z" fill="#9CC8F0"></path><rect x="0" y="14" width="76" height="33" rx="14" fill="#FFFFFF" style="stroke: #D0DDEE; stroke-width: 1.5"></rect><ellipse cx="-2" cy="17" rx="5.5" ry="3.8" fill="#1E3A6E"></ellipse><ellipse cx="78" cy="17" rx="5.5" ry="3.8" fill="#1E3A6E"></ellipse><circle cx="23" cy="28" r="5.2" fill="#1E3A6E"></circle><circle cx="53" cy="28" r="5.2" fill="#1E3A6E"></circle><circle cx="24.6" cy="26.4" r="1.7" fill="#FFFFFF"></circle><circle cx="54.6" cy="26.4" r="1.7" fill="#FFFFFF"></circle><ellipse cx="13" cy="36" rx="4.2" ry="2.6" fill="#F6B6C9"></ellipse><ellipse cx="63" cy="36" rx="4.2" ry="2.6" fill="#F6B6C9"></ellipse><path d="M32 36q6 5 12 0" style="fill: none; stroke: #1E3A6E; stroke-width: 2.4; stroke-linecap: round"></path></g></svg>
     <span style="font-family: 'LINE Seed Sans TH', 'Noto Sans Thai', sans-serif; font-weight: 800; font-size: 36px; line-height: 1.1; letter-spacing: -0.01em"><span style="color: #1E3A6E">Park</span><span style="color: #3F7FE0">Wise</span></span>
     <span style="font-size: 14px; font-weight: 500; color: #475467; letter-spacing: 0.06em">Find · Park · Go</span>
   </div>
-  <div style="display: flex; flex-direction: column; gap: 12px">
-    <button type="button" onClick="{{login}}" style="border: none; background: #2F6BD0; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; border-radius: 999px; height: 54px; width: 100%">เข้าสู่ระบบ</button>
-    <button type="button" onClick="{{login}}" style="border: 1.5px solid #2F6BD0; background: #FFFFFF; color: #2F6BD0; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; border-radius: 999px; height: 54px">สมัครสมาชิก</button>
-    <div style="display: flex; align-items: center; gap: 12px; font-size: 13px; color: #667085; margin: 4px 0"><span style="flex-grow: 1; height: 1px; background: #D0D8E6"></span>หรือ<span style="flex-grow: 1; height: 1px; background: #D0D8E6"></span></div>
-    <button type="button" onClick="{{login}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #344054; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; border-radius: 999px; height: 50px">Continue with Google</button>
-    <button type="button" onClick="{{login}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #344054; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; border-radius: 999px; height: 50px">Continue with Apple</button>
-    <button type="button" onClick="{{forgot}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; color: #2F6BD0; font-size: 14px; font-weight: 600; min-height: 44px">ลืมรหัสผ่าน?</button>
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; flex-direction: column; gap: 2px"><span class="disp" style="font-weight: 700; font-size: 21px; color: #1D2939">{{auth.title}}</span><span style="font-size: 13px; color: #667085">{{auth.sub}}</span></div>
+    <label for="authId" class="label">อีเมลหรือเบอร์โทรศัพท์</label>
+    <input id="authId" type="text" inputmode="email" autocomplete="username" value="{{auth.id}}" onChange="{{auth.onId}}" placeholder="name@example.com หรือ 0812345678" class="field" style="border-color: {{auth.idBorder}}">
+    <sc-if value="{{auth.idErr}}" hint-placeholder-val="{{ false }}"><div class="ferr" role="alert">{{auth.idErr}}</div></sc-if>
+    <sc-if value="{{auth.isPw}}" hint-placeholder-val="{{ false }}">
+      <label for="authPw" class="label">รหัสผ่าน</label>
+      <div class="pwrow"><input id="authPw" type="{{auth.pwType}}" autocomplete="current-password" value="{{auth.pw}}" onChange="{{auth.onPw}}" class="field"><button type="button" onClick="{{auth.togglePw}}" class="eye">{{auth.eye}}</button></div>
+      <sc-if value="{{auth.pwErr}}" hint-placeholder-val="{{ false }}"><div class="ferr" role="alert">{{auth.pwErr}}</div></sc-if>
+      <button type="button" onClick="{{auth.forgot}}" class="btn-text" style="align-self: flex-end">ลืมรหัสผ่าน?</button>
+    </sc-if>
+    <button type="button" onClick="{{auth.submit}}" class="btn-primary">{{auth.cta}}</button>
+    <sc-if value="{{auth.isPw}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{auth.changeId}}" class="btn-text">ใช้อีเมลหรือเบอร์อื่น</button></sc-if>
+    <div style="display: flex; align-items: center; gap: 12px; font-size: 13px; color: #667085; margin: 2px 0"><span style="flex-grow: 1; height: 1px; background: #D0D8E6"></span>หรือ<span style="flex-grow: 1; height: 1px; background: #D0D8E6"></span></div>
+    <button type="button" onClick="{{auth.google}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #344054; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; border-radius: 999px; height: 50px">Continue with Google</button>
+    <button type="button" onClick="{{auth.apple}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #344054; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; border-radius: 999px; height: 50px">Continue with Apple</button>
     <button type="button" onClick="{{guestIn}}" class="btn-text" style="font-size: 15px; color: #1E3A6E; text-decoration: underline; text-underline-offset: 4px">ดูก่อน ไม่ต้องเข้าสู่ระบบ</button>
   </div>
 </div>
@@ -545,8 +563,9 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <div style="display: flex; align-items: center; gap: 14px">
     <span style="width: 64px; height: 64px; flex-shrink: 0; border-radius: 999px; background: #D6E9FA; color: #1F5BB8; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span>
     <div style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0">
-      <h1 style="margin: 0; font-family: 'LINE Seed Sans TH', 'Noto Sans Thai', sans-serif; font-weight: 700; font-size: 21px; color: #1D2939">{{userName}}</h1>
-      <span style="font-size: 13px; color: #667085">{{userHandle}} · สมาชิก ParkWise</span>
+      <sc-if value="{{profile.editing}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 6px; align-items: center"><input id="nick" type="text" value="{{profile.nick}}" onChange="{{profile.onNick}}" aria-label="ชื่อเล่น" class="field" style="height: 44px"><button type="button" onClick="{{profile.saveNick}}" class="minibtn" style="min-height: 40px; color: #2F6BD0; border-color: #2F6BD0">บันทึก</button></div></sc-if>
+      <sc-if value="{{profile.notEditing}}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 6px"><h1 style="margin: 0; font-family: 'LINE Seed Sans TH', 'Noto Sans Thai', sans-serif; font-weight: 700; font-size: 21px; color: #1D2939">{{userName}}</h1><button type="button" onClick="{{profile.startEdit}}" aria-label="แก้ไขชื่อเล่น" style="border: none; background: transparent; cursor: pointer; font-size: 16px; min-width: 36px; min-height: 36px">✏️</button></div></sc-if>
+      <span style="font-size: 13px; color: #667085">{{userHandle}}</span>
     </div>
     <button type="button" onClick="{{goSettings}}" aria-label="ตั้งค่า" style="border: 1px solid #E4E9F2; background: #FFFFFF; color: #344054; cursor: pointer; width: 44px; height: 44px; border-radius: 999px; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3"></path><path d="M12 18.5v3"></path><path d="M2.5 12h3"></path><path d="M18.5 12h3"></path><path d="M5.3 5.3l2.1 2.1"></path><path d="M16.6 16.6l2.1 2.1"></path><path d="M5.3 18.7l2.1-2.1"></path><path d="M16.6 7.4l2.1-2.1"></path></svg></button>
   </div>
@@ -587,6 +606,10 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     </div>
   </div>
   <div style="background: #DDF2EA; border: 1px solid #A9DCC8; border-radius: 16px; padding: 14px; display: flex; gap: 10px; align-items: flex-start"><span style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 999px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #1B6E52; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg></span><div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.6; color: #1B5641"><span style="font-weight: 700">สิ่งที่ AI เรียนรู้จากคุณ</span><span>{{learned}}</span></div></div>
+  <div class="card" style="padding: 0 14px; display: flex; flex-direction: column">
+    <button type="button" onClick="{{profile.changePw}}" style="border: none; border-bottom: 1px solid #EEF2F7; background: transparent; color: #344054; font: inherit; cursor: pointer; min-height: 56px; padding: 0; display: flex; align-items: center; text-align: left; font-size: 15px">เปลี่ยนรหัสผ่าน</button>
+    <button type="button" onClick="{{logout}}" style="border: none; background: transparent; color: #B42318; font: inherit; cursor: pointer; min-height: 56px; padding: 0; display: flex; align-items: center; text-align: left; font-size: 15px">ออกจากระบบ</button>
+  </div>
 </div>
 </sc-if>
 
@@ -651,6 +674,95 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   </div>
 </div>
 </sc-if>
+
+<sc-if value="{{isOtp}}" hint-placeholder-val="{{ false }}">
+<div class="screen">
+  <div class="topbar"><button type="button" onClick="{{otp.back}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">{{otp.title}}</h1></div></div>
+  <sc-if value="{{otp.signup}}" hint-placeholder-val="{{ true }}">  <div style="display: flex; flex-direction: column; gap: 6px">
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{progress}}" as="pg" hint-placeholder-count="3"><span style="height: 6px; border-radius: 999px; background: {{pg.bg}}"></span></sc-for></div>
+    <span style="font-size: 12px; color: #667085">{{stepText}}</span>
+  </div></sc-if>
+  <p style="margin: 4px 0 0; font-size: 15px; line-height: 1.6; color: #475467">ส่งรหัส 6 หลักไปที่ <b style="color: #1D2939">{{otp.to}}</b> แล้ว</p>
+  <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{otp.boxes}}" as="b" hint-placeholder-count="6"><input id="{{b.id}}" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="{{b.v}}" onChange="{{b.on}}" aria-label="{{b.aria}}" class="otpbox" style="border-color: {{otp.border}}"></sc-for>
+  </div>
+  <sc-if value="{{otp.err}}" hint-placeholder-val="{{ false }}"><div class="ferr" role="alert">{{otp.err}}</div></sc-if>
+  <button type="button" onClick="{{otp.verify}}" class="btn-primary">ยืนยัน</button>
+  <button type="button" onClick="{{otp.resend}}" class="btn-text" style="color: {{otp.resendFg}}">{{otp.resendText}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isSetpw}}" hint-placeholder-val="{{ false }}">
+<div class="screen">
+  <div class="topbar"><button type="button" onClick="{{setpw.back}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">{{setpw.title}}</h1></div></div>
+  <sc-if value="{{setpw.signup}}" hint-placeholder-val="{{ true }}">  <div style="display: flex; flex-direction: column; gap: 6px">
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{progress}}" as="pg" hint-placeholder-count="3"><span style="height: 6px; border-radius: 999px; background: {{pg.bg}}"></span></sc-for></div>
+    <span style="font-size: 12px; color: #667085">{{stepText}}</span>
+  </div></sc-if>
+  <label for="pw1" class="label">รหัสผ่าน (อย่างน้อย 8 ตัว)</label>
+  <div class="pwrow"><input id="pw1" type="{{setpw.type}}" autocomplete="new-password" value="{{setpw.pw1}}" onChange="{{setpw.on1}}" class="field"><button type="button" onClick="{{setpw.togglePw}}" class="eye">{{setpw.eye}}</button></div>
+  <label for="pw2" class="label">ยืนยันรหัสผ่าน</label>
+  <div class="pwrow"><input id="pw2" type="{{setpw.type}}" autocomplete="new-password" value="{{setpw.pw2}}" onChange="{{setpw.on2}}" class="field"><button type="button" onClick="{{setpw.togglePw}}" class="eye">{{setpw.eye}}</button></div>
+  <sc-if value="{{setpw.signup}}" hint-placeholder-val="{{ true }}">
+  <div style="display: flex; align-items: flex-start; gap: 8px">
+    <button type="button" role="checkbox" aria-checked="{{setpw.accept}}" onClick="{{setpw.toggleAccept}}" aria-label="ยอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัว" style="border: none; background: transparent; font: inherit; font-size: 22px; line-height: 1; color: #2F6BD0; cursor: pointer; padding: 0; min-width: 32px; min-height: 32px">{{setpw.box}}</button>
+    <span style="font-size: 14px; line-height: 1.6; color: #344054">ยอมรับ<button type="button" onClick="{{setpw.terms}}" class="btn-text" style="min-height: 0; font-size: 14px; text-decoration: underline; text-underline-offset: 3px">ข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัว</button></span>
+  </div>
+  </sc-if>
+  <sc-if value="{{setpw.err}}" hint-placeholder-val="{{ false }}"><div class="ferr" role="alert">{{setpw.err}}</div></sc-if>
+  <button type="button" onClick="{{setpw.submit}}" class="btn-primary">{{setpw.cta}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isSetup}}" hint-placeholder-val="{{ false }}">
+<div class="screen">
+  <div class="topbar"><div style="flex-grow: 1; min-width: 0"><h1 class="title">ตั้งค่าเริ่มต้น</h1></div><button type="button" onClick="{{setup.skip}}" class="btn-text" style="font-size: 14px; color: #475467; padding: 0 4px">ข้าม</button></div>
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{progress}}" as="pg" hint-placeholder-count="3"><span style="height: 6px; border-radius: 999px; background: {{pg.bg}}"></span></sc-for></div>
+    <span style="font-size: 12px; color: #667085">{{stepText}}</span>
+  </div>
+  <label for="suNick" class="label">ชื่อเล่น</label>
+  <input id="suNick" type="text" value="{{setup.nick}}" onChange="{{setup.onNick}}" placeholder="เช่น พาร์ค" class="field">
+  <label for="suPlace" class="label">สถานที่ที่ไปบ่อย</label>
+  <select id="suPlace" onChange="{{setup.onPlace}}" class="sel" style="width: 100%"><sc-for list="{{setup.places}}" as="p" hint-placeholder-count="6"><option value="{{p.name}}" selected="{{p.sel}}">{{p.name}}</option></sc-for></select>
+  <div class="label">ไปวันไหนบ้าง</div>
+  <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px"><sc-for list="{{setup.days}}" as="o" hint-placeholder-count="7"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 14px; border-radius: 10px; min-height: 44px; padding: 0">{{o.t}}</button></sc-for></div>
+  <div class="label">เวลาที่ต้องไปถึง</div>
+  <div style="display: flex; align-items: center; gap: 8px"><select aria-label="ชั่วโมง" onChange="{{setup.onH}}" class="sel" style="flex-grow: 1"><sc-for list="{{setup.hours}}" as="h" hint-placeholder-count="24"><option value="{{h.v}}" selected="{{h.sel}}">{{h.t}}</option></sc-for></select><span style="font-weight: 700">:</span><select aria-label="นาที" onChange="{{setup.onM}}" class="sel" style="flex-grow: 1"><sc-for list="{{setup.mins}}" as="m" hint-placeholder-count="4"><option value="{{m.v}}" selected="{{m.sel}}">{{m.t}}</option></sc-for></select><span style="font-size: 14px; color: #667085">น.</span></div>
+  <div class="label">เรียงที่จอดแบบไหน</div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{setup.sorts}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 14px; border-radius: 999px; min-height: 44px">{{o.label}}</button></sc-for></div>
+  <button type="button" onClick="{{setup.save}}" class="btn-primary" style="margin-top: 6px">เริ่มใช้งาน</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isTerms}}" hint-placeholder-val="{{ false }}">
+<div class="screen">
+  <div class="topbar"><button type="button" onClick="{{termsBack}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">ข้อกำหนดและความเป็นส่วนตัว</h1></div></div>
+  <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 1.7; color: #344054">
+    <div><b>ข้อกำหนดการใช้งาน</b><br>ParkWise ช่วยคาดการณ์ว่าที่จอดน่าจะว่างหรือไม่ สถานะเป็นการคาดการณ์ ไม่ใช่การนับช่องว่างจริง ราคาและเวลาเปิด–ปิดอาจเปลี่ยนได้ โปรดตรวจป้ายหน้าลานก่อนจอด และปฏิบัติตามกฎจราจร</div>
+    <div><b>นโยบายความเป็นส่วนตัว</b><br>บัญชี สถานที่โปรด และการตั้งค่าเก็บไว้ในเครื่องของคุณเท่านั้น เราไม่ขายข้อมูลของคุณ รายงานสถานะที่จอดใช้เพื่อช่วยผู้ใช้คนอื่นตัดสินใจ โดยไม่แสดงตัวตนของคุณ</div>
+    <div><b>การยกเลิก</b><br>ออกจากระบบได้ทุกเมื่อในหน้าโปรไฟล์ และลบข้อมูลได้โดยล้างข้อมูลเว็บไซต์ในเบราว์เซอร์</div>
+  </div>
+  <button type="button" onClick="{{termsBack}}" class="btn-primary">กลับ</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isChangepw}}" hint-placeholder-val="{{ false }}">
+<div class="screen">
+  <div class="topbar"><button type="button" onClick="{{goProfile}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">เปลี่ยนรหัสผ่าน</h1></div></div>
+  <sc-if value="{{changepw.hasCurrent}}" hint-placeholder-val="{{ true }}">
+  <label for="cp0" class="label">รหัสผ่านปัจจุบัน</label>
+  <div class="pwrow"><input id="cp0" type="{{changepw.type}}" autocomplete="current-password" value="{{changepw.cp0}}" onChange="{{changepw.on0}}" class="field"><button type="button" onClick="{{changepw.togglePw}}" class="eye">{{changepw.eye}}</button></div>
+  </sc-if>
+  <label for="cp1" class="label">รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</label>
+  <div class="pwrow"><input id="cp1" type="{{changepw.type}}" autocomplete="new-password" value="{{changepw.cp1}}" onChange="{{changepw.on1}}" class="field"><button type="button" onClick="{{changepw.togglePw}}" class="eye">{{changepw.eye}}</button></div>
+  <label for="cp2" class="label">ยืนยันรหัสผ่านใหม่</label>
+  <div class="pwrow"><input id="cp2" type="{{changepw.type}}" autocomplete="new-password" value="{{changepw.cp2}}" onChange="{{changepw.on2}}" class="field"><button type="button" onClick="{{changepw.togglePw}}" class="eye">{{changepw.eye}}</button></div>
+  <sc-if value="{{changepw.err}}" hint-placeholder-val="{{ false }}"><div class="ferr" role="alert">{{changepw.err}}</div></sc-if>
+  <button type="button" onClick="{{changepw.submit}}" class="btn-primary">บันทึกรหัสผ่านใหม่</button>
+</div>
+</sc-if>
+
 
 <sc-if value="{{isPerm}}" hint-placeholder-val="{{ false }}">
 <div style="height: 844px; box-sizing: border-box; padding: 16px 24px 36px; display: flex; flex-direction: column; background: #F7F9FC">
@@ -770,6 +882,12 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <div style="font-size: 13px; color: #667085">ตอนนี้ที่จอดเป็นอย่างไร (แตะครั้งเดียว)</div>
   <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><sc-for list="{{navAsk.opts}}" as="o" hint-placeholder-count="4"><button type="button" onClick="{{o.pick}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #1D2939; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 14px; min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-size: 22px">{{o.icon}}</span>{{o.t}}</button></sc-for></div>
   <button type="button" onClick="{{navAsk.later}}" class="btn-text" style="color: #475467; font-size: 14px">ไว้ทีหลัง</button>
+</div></div></sc-if>
+<sc-if value="{{guestSheet}}" hint-placeholder-val="{{ false }}"><div class="sheetbg"><div class="sheet" role="dialog" aria-label="เข้าสู่ระบบเพื่อบันทึก">
+  <div class="disp" style="font-weight: 700; font-size: 18px; color: #1D2939">เข้าสู่ระบบเพื่อบันทึก</div>
+  <div style="font-size: 14px; line-height: 1.6; color: #475467">{{guestSheet.text}}</div>
+  <button type="button" onClick="{{guestSheet.login}}" class="btn-primary">เข้าสู่ระบบ / สมัครฟรี</button>
+  <button type="button" onClick="{{guestSheet.close}}" class="btn-text" style="color: #475467; font-size: 14px">ไว้ทีหลัง</button>
 </div></div></sc-if>
 <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 96px; background: #1E3A6E; color: #FFFFFF; border-radius: 14px; padding: 13px 16px; font-size: 14px; display: flex; align-items: center; gap: 10px"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 11l18-8-8 18-2-8z"></path></svg>{{toast}}</div></sc-if>
 <sc-if value="{{showNav}}" hint-placeholder-val="{{ false }}"><nav aria-label="เมนูหลัก" style="flex-shrink: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E4E9F2; padding: 4px 6px 16px"><button type="button" onClick="{{goHome}}" aria-current="{{nav.home.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.home.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M3 11l9-7 9 7"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-5h4v5"></path></svg><span style="font-size: 12px; font-weight: {{nav.home.fw}}">หน้าแรก</span></button><button type="button" onClick="{{goHistory}}" aria-current="{{nav.history.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.history.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M4 12a8 8 0 1 0 2.4-5.7"></path><path d="M4 4v4h4"></path><path d="M12 8v4l3 2"></path></svg><span style="font-size: 12px; font-weight: {{nav.history.fw}}">ประวัติ</span></button><button type="button" onClick="{{goNotif}}" aria-current="{{nav.notif.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.notif.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"></path><path d="M10 20.5a2 2 0 0 0 4 0"></path></svg><span style="position: absolute; top: 8px; right: calc(50% - 16px); width: 8px; height: 8px; border-radius: 999px; background: #E0587F; border: 2px solid #FFFFFF"></span><span style="font-size: 12px; font-weight: {{nav.notif.fw}}">แจ้งเตือน</span></button><button type="button" onClick="{{goProfile}}" aria-current="{{nav.profile.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.profile.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg><span style="font-size: 12px; font-weight: {{nav.profile.fw}}">โปรไฟล์</span></button></nav></sc-if>

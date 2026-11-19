@@ -100,6 +100,51 @@ var PW = (function () {
   };
 })();
 
+/* ---------- บัญชีผู้ใช้และการตั้งค่า ----------
+ * ไม่มีระบบหลังบ้าน: เก็บทุกอย่างใน localStorage คีย์ "parkwise.v2" และห่อ try/catch ทุกครั้ง
+ * ถ้าเบราว์เซอร์ปิด storage แอปยังใช้งานได้ แค่จำค่าไม่ได้หลังปิดหน้า
+ */
+var Store = (function () {
+  var KEY = "parkwise.v2";
+  var db = {};
+  try { db = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { db = {}; }
+  if (!db.accounts) db.accounts = {};
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+  // แฮชอย่างง่าย เพื่อไม่เก็บรหัสผ่านเป็นข้อความตรง ๆ (เดโมเท่านั้น ไม่ใช่ความปลอดภัยระดับจริง)
+  function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return "h" + h.toString(16); }
+  // แยกเองว่าเป็นอีเมลหรือเบอร์ แล้วตรวจรูปแบบ → { id, kind } หรือ { err }
+  function parseId(raw) {
+    var v = (raw || "").trim();
+    if (!v) return { err: "กรุณากรอกอีเมลหรือเบอร์โทรศัพท์" };
+    if (v.indexOf("@") !== -1) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? { id: v.toLowerCase(), kind: "email" } : { err: "รูปแบบอีเมลไม่ถูกต้อง เช่น name@example.com" };
+    }
+    var d = v.replace(/[\s-]/g, "");
+    if (/^\+66\d{9}$/.test(d)) d = "0" + d.slice(3);
+    if (/^0[689]\d{8}$/.test(d)) return { id: d, kind: "phone" };
+    if (/^[\d+]+$/.test(d)) return { err: "เบอร์มือถือต้องมี 10 หลัก ขึ้นต้นด้วย 06 08 หรือ 09" };
+    return { err: "กรุณากรอกอีเมลหรือเบอร์โทรศัพท์ให้ถูกต้อง" };
+  }
+  function display(id) { return /^\d{10}$/.test(id) ? id.slice(0, 3) + "-" + id.slice(3, 6) + "-" + id.slice(6) : id; }
+  function newAccount(id, kind, extra) {
+    var a = Object.assign({
+      id: id, kind: kind, pw: null, nickname: "", createdAt: Date.now(),
+      prefs: { sort: "money", travelMin: 30 }, favorites: [], plus: null, notifs: [],
+      trips: JSON.parse(JSON.stringify(PW.D.trips)) // ประวัติเริ่มต้นสำหรับเดโม
+    }, extra || {});
+    db.accounts[id] = a; save(); return a;
+  }
+  return {
+    db: db, save: save, hash: hash, parseId: parseId, display: display, newAccount: newAccount,
+    OTP_TEST: "123456", // รหัส OTP ทดสอบ (ระบุใน README เท่านั้น ไม่แสดงบนจอ)
+    user: function () { return db.session ? db.accounts[db.session] || null : null; },
+    signIn: function (id) { db.session = id; db.guest = false; save(); },
+    signOut: function () { db.session = null; db.guest = false; save(); },
+    // หน้าแรกที่เปิด: เข้าระบบอยู่/ดูก่อน → หน้าแรก · เคยผ่าน onboarding → หน้าเข้าใช้ · ครั้งแรก → splash
+    startScreen: function () { return (db.session && db.accounts[db.session]) || db.guest ? "home" : db.onboarded ? "login" : "splash"; }
+  };
+})();
+
 /* ---------- ปฏิทินปิดพื้นที่ (data.js → closures) ---------- */
 // วันที่ของประกาศ: ใช้ date ถ้ามี ไม่งั้นนับ dayOffset จากวันที่เปิดแอป (รายการตัวอย่าง)
 function closureDate(c) { return c.date ? new Date(c.date + "T00:00:00") : PW.addDays(PW.today(), c.dayOffset); }
@@ -216,9 +261,10 @@ var Component = (function () {
         map: ["map", "list"], compare: ["compare", "list"], detail: ["detail", "list"], simulate: ["simulate", "list"],
         avail: ["avail", "list"], history: ["history", "list"], monthly: ["history", "month"], profile: ["profile", "list"],
         notif: ["notif", "list"], settings: ["settings", "list"], empty: ["empty", "list"],
-        perm: ["perm", "list"], ann: ["ann", "list"], lock: ["lock", "list"], notifSettings: ["notifSettings", "list"], help: ["help", "list"]
+        perm: ["perm", "list"], ann: ["ann", "list"], lock: ["lock", "list"], notifSettings: ["notifSettings", "list"], help: ["help", "list"],
+        otp: ["otp", "list"], setpw: ["setpw", "list"], setup: ["setup", "list"], terms: ["terms", "list"], changepw: ["changepw", "list"]
       };
-      const sm = startMap[this.props.start] || startMap.splash;
+      const sm = startMap[this.props.start] || startMap[Store.startScreen()];
       const screen = s.screen != null ? s.screen : sm[0];
       const htab = s.htab != null ? s.htab : sm[1];
       const dest = s.dest != null ? s.dest : this.props.start === "empty" ? "ตลาดนัดตอนเย็น" : D.user.favoritePlace;
@@ -226,9 +272,21 @@ var Component = (function () {
       const q = s.q != null ? s.q : this.props.start === "search" ? "ท่า" : "";
       const hours = s.hours != null ? s.hours : 3;
       const defHours = s.defHours != null ? s.defHours : 3;
-      const pri = s.pri != null ? s.pri : "money";
+      // ผู้ใช้ปัจจุบัน (null = ยังไม่เข้าระบบ / โหมดดูก่อน)
+      const acct = Store.user();
+      const guest = !acct;
+      const fav0 = acct && acct.favorites && acct.favorites[0];
+      // ค่าที่ใช้ทั่วแอป: ชื่อเล่น สถานที่โปรด เวลาไปถึง ที่จอดประจำ (ถ้ายังไม่ตั้ง ใช้ค่าเริ่มต้นใน data.js)
+      const U = {
+        displayName: acct ? acct.nickname || "ผู้ใช้ ParkWise" : "ผู้เยี่ยมชม",
+        handle: acct ? Store.display(acct.id) : "",
+        favoritePlace: fav0 ? fav0.place : D.user.favoritePlace,
+        favoriteLabel: fav0 ? fav0.label : D.user.favoriteLabel,
+        usualTime: fav0 ? fav0.time : D.user.usualTime,
+        regularLot: (fav0 && fav0.regularLot) || D.user.regularLot
+      };
+      const pri = s.pri != null ? s.pri : (acct && acct.prefs.sort) || "money";
       const n1on = s.n1 != null ? s.n1 : true, n2on = s.n2 != null ? s.n2 : true, n3on = s.n3 != null ? s.n3 : true;
-      const guest = !!s.guest;
       const nbOn = s.nb != null ? s.nb : true;          // เตือนคืนก่อน 20:00
       const allArea = s.allArea != null ? s.allArea : false; // แจ้งทุกประกาศในย่านท่าพระจันทร์
       const mornT = s.mt != null ? s.mt : "06:00";      // เวลาเตือนเช้า
@@ -287,10 +345,10 @@ var Component = (function () {
       // กด "นำทาง": <a target="_blank"> เปิด Google Maps เอง · ตรงนี้จำการเดินทาง + บันทึกประวัติ
       const startNav = (l, time, place, c, followed) => {
         this.saveNav({ lotId: l.id, lotName: l.name, startedAt: Date.now() });
-        const cur = (this.state && this.state.trips) || JSON.parse(JSON.stringify(D.trips));
         const trip = { d: "วันนี้", time: time, place: place, lotId: l.id, hrs: hours, cost: c || 0, followed: !!followed };
+        if (acct) { acct.trips.unshift(trip); Store.save(); } // โหมดดูก่อน: ไม่บันทึกประวัติ
         // วาดหน้าจอใหม่หลังจบคลิก เพื่อไม่ให้ลิงก์ถูกลบออกก่อนเบราว์เซอร์เปิดแท็บใหม่
-        setTimeout(() => { this.setState({ trips: [trip].concat(cur) }); this.flash("เปิด Google Maps ไป " + l.name + " แล้ว"); }, 0);
+        setTimeout(() => { this.flash("เปิด Google Maps ไป " + l.name + " แล้ว"); }, 0);
       };
 
       const walkText = (l) => (l.walk.minutes === 0 ? "อยู่ใน มธ." : "เดิน " + l.walk.minutes + " นาที ถึง มธ.");
@@ -441,7 +499,7 @@ var Component = (function () {
       });
 
       // ----- ประวัติ / สรุปรายเดือน (ข้อมูลตัวอย่าง) -----
-      const trips = s.trips != null ? s.trips : JSON.parse(JSON.stringify(D.trips));
+      const trips = acct ? acct.trips : JSON.parse(JSON.stringify(D.trips));
       const total = trips.reduce((a, t) => a + t.cost, 0);
       const followedN = trips.filter((t) => t.followed).length;
       const prevM = D.monthsHistory[D.monthsHistory.length - 1];
@@ -490,7 +548,7 @@ var Component = (function () {
         : "ปิดการเรียนรู้อยู่ AI จะจัดอันดับจากความชอบที่คุณตั้งไว้เท่านั้น";
 
       // ----- แจ้งเตือน (ของเดิม ปรับให้ใช้เกณฑ์สถานะเดียวกัน) -----
-      const regular = PW.lotById(D.user.regularLot);
+      const regular = PW.lotById(U.regularLot);
       const regOpen = PW.HOURS.map((h) => ({ h: h, st: lotStatus(regular, T0, h) })).filter((x) => !x.st.closed);
       const regPeak = regOpen.slice().sort((a, b) => b.st.v - a.st.v)[0];
       const notes = {
@@ -522,7 +580,6 @@ var Component = (function () {
 
 
       // ===== ขั้นที่ 3: ปิดถนน / แจ้งเตือน / ประกาศ =====
-      const U = D.user;
       const usualH = parseInt(U.usualTime, 10);
       const dayDiff = (d) => Math.round((d - T0) / 86400000);
       const relWord = (n) => (n === 0 ? "วันนี้" : n === 1 ? "พรุ่งนี้" : n === 2 ? "มะรืนนี้" : n === -1 ? "เมื่อวาน" : "");
@@ -741,6 +798,166 @@ var Component = (function () {
         return { t: "✅ " + dayWord + "เปิด · " + PW.hoursText(l, date), bg: "#DDF2EA", fg: "#1B6E52" };
       };
 
+
+      // ===== 1. เข้าใช้งาน: ช่องเดียว → (มีบัญชี) รหัสผ่าน / (ใหม่) OTP → ตั้งรหัส → ตั้งค่าเริ่มต้น =====
+      const FRESH = { authId: "", authErr: null, authStep: "id", pw: "", pwErr: null, showPw: false, otp: "", otpErr: null, pw1: "", pw2: "", setErr: null, accept: false };
+      const permThen = (next) => (Store.db.permAsked ? set(ext({ screen: next }, FRESH)) : set(ext({ screen: "perm", permNext: next }, FRESH)));
+      const afterSignIn = () => permThen("home");
+      const parsed = Store.parseId(s.authId || "");
+      const existing = parsed.id ? Store.db.accounts[parsed.id] : null;
+      const startOtp = (mode, id) => {
+        set({ screen: "otp", otpMode: mode, otpId: id, otp: "", otpErr: null, otpSentAt: Date.now() });
+        clearInterval(this._otpTimer);
+        this._otpTimer = setInterval(() => {
+          const st = this.state || {};
+          if (st.screen !== "otp" || Date.now() - st.otpSentAt > 61000) { clearInterval(this._otpTimer); return; }
+          this.setState({ otpTick: Date.now() }); // นับถอยหลัง "ส่งอีกครั้ง"
+        }, 1000);
+      };
+      const social = (kind) => {
+        const id = kind === "google" ? "google:demo" : "apple:demo";
+        if (!Store.db.accounts[id]) Store.newAccount(id, kind, {
+          nickname: kind === "google" ? "ผู้ใช้ Google" : "ผู้ใช้ Apple",
+          favorites: [{ id: "f1", place: D.user.favoritePlace, label: "เรียน", days: [1, 2, 3, 4, 5], time: "09:00", regularLot: null }]
+        });
+        Store.signIn(id); afterSignIn();
+      };
+      const auth = {
+        id: s.authId || "", isPw: s.authStep === "password",
+        title: s.authStep === "password" ? "ยินดีต้อนรับกลับ" : "เข้าใช้งาน ParkWise",
+        sub: s.authStep === "password" ? "ใส่รหัสผ่านของ " + Store.display(parsed.id || "") : "ใช้อีเมลหรือเบอร์โทรศัพท์ บัญชีใหม่จะสมัครให้อัตโนมัติ",
+        idErr: s.authErr, idBorder: s.authErr ? "#D92D20" : "#D0D8E6",
+        pw: s.pw || "", pwErr: s.pwErr, pwType: s.showPw ? "text" : "password", eye: s.showPw ? "ซ่อน" : "แสดง",
+        cta: s.authStep === "password" ? "เข้าสู่ระบบ" : "ดำเนินการต่อ",
+        onId: (e) => set({ authId: e.target.value, authErr: null, authStep: "id" }),
+        onPw: (e) => set({ pw: e.target.value, pwErr: null }),
+        togglePw: () => set({ showPw: !s.showPw }),
+        changeId: () => set({ authStep: "id", pw: "", pwErr: null }),
+        submit: () => {
+          if (parsed.err) return set({ authErr: parsed.err });
+          if (s.authStep === "password") {
+            if (existing && existing.pw === Store.hash(s.pw || "")) { Store.signIn(parsed.id); afterSignIn(); }
+            else set({ pwErr: "รหัสผ่านไม่ถูกต้อง ลองอีกครั้งหรือกด “ลืมรหัสผ่าน?”" });
+            return;
+          }
+          if (existing && existing.pw) set({ authStep: "password", authErr: null, pw: "", pwErr: null });
+          else startOtp("signup", parsed.id);
+        },
+        forgot: () => startOtp("reset", parsed.id),
+        google: () => social("google"), apple: () => social("apple")
+      };
+      // OTP 6 หลัก
+      const otpDigits = (s.otp || "").split("");
+      const left = Math.max(0, 60 - Math.floor((Date.now() - (s.otpSentAt || 0)) / 1000));
+      const verifyOtp = (code) => {
+        if (code === Store.OTP_TEST) set({ screen: "setpw", pw1: "", pw2: "", setErr: null, accept: false, showPw: false });
+        else set({ otp: "", otpErr: "รหัสไม่ถูกต้อง ลองอีกครั้ง" });
+      };
+      const otp = {
+        mode: s.otpMode, signup: s.otpMode === "signup",
+        title: s.otpMode === "reset" ? "รีเซ็ตรหัสผ่าน" : "ยืนยันตัวตน",
+        to: Store.display(s.otpId || ""), err: s.otpErr, border: s.otpErr ? "#D92D20" : "#D0D8E6",
+        boxes: [0, 1, 2, 3, 4, 5].map((i) => ({
+          id: "otp" + i, v: otpDigits[i] || "", aria: "รหัสหลักที่ " + (i + 1),
+          on: (e) => {
+            const raw = e.target.value.replace(/\D/g, "");
+            const cur = (s.otp || "").split("");
+            if (raw.length > 1) raw.split("").forEach((ch, k) => { if (i + k < 6) cur[i + k] = ch; }); // วางรหัสทั้งชุด
+            else cur[i] = raw;
+            const code = cur.join("").slice(0, 6);
+            this.setState({ otp: code, otpErr: null });
+            const nx = document.getElementById("otp" + Math.min(5, raw ? i + raw.length : i));
+            if (nx) nx.focus();
+            if (/^\d{6}$/.test(code)) verifyOtp(code);
+          }
+        })),
+        verify: () => verifyOtp(s.otp || ""),
+        canResend: left === 0,
+        resendText: left > 0 ? "ส่งรหัสอีกครั้งได้ใน " + left + " วินาที" : "ส่งรหัสอีกครั้ง",
+        resendFg: left > 0 ? "#98A2B3" : "#2F6BD0",
+        resend: () => { if (left === 0) { startOtp(s.otpMode, s.otpId); this.flash("ส่งรหัสใหม่แล้ว"); } },
+        back: () => set({ screen: "login" })
+      };
+      // ตั้งรหัสผ่าน (สมัครใหม่ / ลืมรหัสผ่าน)
+      const setpw = {
+        signup: s.otpMode === "signup", title: s.otpMode === "reset" ? "ตั้งรหัสผ่านใหม่" : "ตั้งรหัสผ่าน",
+        pw1: s.pw1 || "", pw2: s.pw2 || "", type: s.showPw ? "text" : "password", eye: s.showPw ? "ซ่อน" : "แสดง",
+        err: s.setErr, accept: !!s.accept, box: s.accept ? "☑" : "☐",
+        on1: (e) => set({ pw1: e.target.value, setErr: null }), on2: (e) => set({ pw2: e.target.value, setErr: null }),
+        togglePw: () => set({ showPw: !s.showPw }), toggleAccept: () => set({ accept: !s.accept, setErr: null }),
+        terms: () => set({ screen: "terms", termsBack: "setpw" }),
+        cta: s.otpMode === "reset" ? "บันทึกรหัสผ่านใหม่" : "ถัดไป",
+        submit: () => {
+          const a = s.pw1 || "", b = s.pw2 || "";
+          if (a.length < 8) return set({ setErr: "รหัสผ่านต้องมีอย่างน้อย 8 ตัว" });
+          if (a !== b) return set({ setErr: "รหัสผ่านทั้งสองช่องไม่ตรงกัน" });
+          if (s.otpMode === "signup" && !s.accept) return set({ setErr: "กรุณายอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัว" });
+          const id = s.otpId;
+          const kind = /^\d{10}$/.test(id) ? "phone" : "email";
+          const ac = Store.db.accounts[id] || Store.newAccount(id, kind);
+          ac.pw = Store.hash(a); Store.signIn(id);
+          if (s.otpMode === "reset") { afterSignIn(); this.flash("ตั้งรหัสผ่านใหม่แล้ว"); }
+          else set({ screen: "setup", suNick: id.indexOf("@") > 0 ? id.split("@")[0] : "", suPlace: D.user.favoritePlace, suDays: [1, 2, 3, 4, 5], suH: 9, suM: 0, suSort: "money" });
+        },
+        back: () => set({ screen: "otp" })
+      };
+      // ตั้งค่าเริ่มต้น (ข้ามได้)
+      const SORTS = [{ k: "money", label: "ถูกสุด" }, { k: "walk", label: "เดินน้อยสุด" }, { k: "avail", label: "ว่างสุด" }];
+      const DAYS = [["จ", 1], ["อ", 2], ["พ", 3], ["พฤ", 4], ["ศ", 5], ["ส", 6], ["อา", 0]];
+      const suDays = s.suDays || [1, 2, 3, 4, 5];
+      const setup = {
+        nick: s.suNick || "", onNick: (e) => set({ suNick: e.target.value }),
+        places: PLACES.map((p) => ({ name: p.name, sel: p.name === (s.suPlace || D.user.favoritePlace) ? "selected" : null })),
+        onPlace: (e) => set({ suPlace: e.target.value }),
+        days: DAYS.map((d) => ext({ t: d[0] }, this.chip(suDays.indexOf(d[1]) !== -1), {
+          pick: () => set({ suDays: suDays.indexOf(d[1]) !== -1 ? suDays.filter((x) => x !== d[1]) : suDays.concat([d[1]]) })
+        })),
+        hours: Array.from({ length: 24 }, (_, h) => ({ v: h, t: (h < 10 ? "0" : "") + h, sel: h === (s.suH != null ? s.suH : 9) ? "selected" : null })),
+        mins: [0, 15, 30, 45].map((m) => ({ v: m, t: (m < 10 ? "0" : "") + m, sel: m === (s.suM || 0) ? "selected" : null })),
+        onH: (e) => set({ suH: +e.target.value }), onM: (e) => set({ suM: +e.target.value }),
+        sorts: SORTS.map((o) => ext(o, this.chip(o.k === (s.suSort || "money")), { pick: () => set({ suSort: o.k }) })),
+        save: () => {
+          const ac = Store.user();
+          if (!ac) return set({ screen: "login" });
+          ac.nickname = (s.suNick || "").trim() || "ผู้ใช้ ParkWise";
+          ac.prefs.sort = s.suSort || "money";
+          const hh = s.suH != null ? s.suH : 9, mm = s.suM || 0;
+          ac.favorites = [{ id: "f" + Date.now(), place: s.suPlace || D.user.favoritePlace, label: "ที่ไปบ่อย",
+            days: suDays.length ? suDays.slice().sort() : [1, 2, 3, 4, 5], time: (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm, regularLot: null }];
+          Store.save(); afterSignIn();
+        },
+        skip: () => { const ac = Store.user(); if (ac && !ac.nickname) { ac.nickname = "ผู้ใช้ ParkWise"; Store.save(); } afterSignIn(); }
+      };
+      // โปรไฟล์: แก้ชื่อเล่น / เปลี่ยนรหัสผ่าน / ออกจากระบบ
+      const profile = {
+        editing: !!s.editNick, notEditing: !s.editNick, nick: s.nickDraft != null ? s.nickDraft : U.displayName,
+        startEdit: () => set({ editNick: true, nickDraft: U.displayName }),
+        onNick: (e) => set({ nickDraft: e.target.value }),
+        saveNick: () => { if (acct) { acct.nickname = (s.nickDraft || "").trim() || acct.nickname; Store.save(); } set({ editNick: false, nickDraft: null }); this.flash("บันทึกชื่อเล่นแล้ว"); },
+        cancelNick: () => set({ editNick: false, nickDraft: null }),
+        changePw: () => set({ screen: "changepw", cp0: "", cp1: "", cp2: "", cpErr: null, showPw: false })
+      };
+      const changepw = {
+        cp0: s.cp0 || "", cp1: s.cp1 || "", cp2: s.cp2 || "", err: s.cpErr, type: s.showPw ? "text" : "password", eye: s.showPw ? "ซ่อน" : "แสดง",
+        on0: (e) => set({ cp0: e.target.value, cpErr: null }), on1: (e) => set({ cp1: e.target.value, cpErr: null }), on2: (e) => set({ cp2: e.target.value, cpErr: null }),
+        togglePw: () => set({ showPw: !s.showPw }),
+        submit: () => {
+          if (!acct) return;
+          if (acct.pw && acct.pw !== Store.hash(s.cp0 || "")) return set({ cpErr: "รหัสผ่านปัจจุบันไม่ถูกต้อง" });
+          if ((s.cp1 || "").length < 8) return set({ cpErr: "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัว" });
+          if (s.cp1 !== s.cp2) return set({ cpErr: "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน" });
+          acct.pw = Store.hash(s.cp1); Store.save(); set({ screen: "profile", cp0: "", cp1: "", cp2: "" }); this.flash("เปลี่ยนรหัสผ่านแล้ว");
+        },
+        hasCurrent: !!(acct && acct.pw)
+      };
+      // โหมดดูก่อน: กดสิ่งที่ต้องบันทึก → ชวนเข้าสู่ระบบ
+      const needLogin = (what) => () => set({ guestSheet: what });
+      const guestSheet = s.guestSheet ? {
+        text: "เข้าสู่ระบบเพื่อ" + s.guestSheet + " และใช้ได้ทุกเครื่องที่คุณเข้าใช้",
+        login: () => { Store.signOut(); set(ext({ screen: "login", guestSheet: null }, FRESH)); },
+        close: () => set({ guestSheet: null })
+      } : null;
+
       const nowH = PW.nowHour();
       const navItem = (on) => ({ cur: on ? "page" : "false", fg: on ? "#2F6BD0" : "#667085", fw: on ? "700" : "500" });
       const segItem = (on) => ({ sel: on, bg: on ? "#2F6BD0" : "transparent", fg: on ? "#FFFFFF" : "#475467" });
@@ -759,11 +976,17 @@ var Component = (function () {
         isHList: htab === "list", isHMonth: htab === "month",
         showNav: ["home", "history", "profile", "notif", "settings"].indexOf(screen) !== -1,
         toOnb1: () => set({ screen: "onb1" }), toOnb2: () => set({ screen: "onb2" }), toOnb3: () => set({ screen: "onb3" }),
-        toLogin: () => set({ screen: "login" }), login: () => set({ screen: "home", guest: false }), logout: () => set({ screen: "login" }),
-        toPerm: () => set({ screen: "perm" }),
-        allowNotif: () => { set({ screen: "login", perm: true }); this.flash("เปิดการแจ้งเตือนแล้ว"); },
-        laterNotif: () => set({ screen: "login", perm: false }),
-        guestIn: () => set({ screen: "home", guest: true }),
+        isOtp: screen === "otp", isSetpw: screen === "setpw", isSetup: screen === "setup", isTerms: screen === "terms", isChangepw: screen === "changepw",
+        auth: auth, otp: otp, setpw: setpw, setup: setup, profile: profile, changepw: changepw, guestSheet: guestSheet, isGuest: guest, isMember: !guest,
+        termsBack: () => set({ screen: s.termsBack || "setpw" }),
+        progress: [1, 2, 3].map((n) => ({ bg: n <= (screen === "otp" ? 1 : screen === "setpw" ? 2 : 3) ? "#2F6BD0" : "#D6E2F3" })),
+        stepText: "ขั้นที่ " + (screen === "otp" ? 1 : screen === "setpw" ? 2 : 3) + " จาก 3",
+        toLogin: () => { Store.db.onboarded = true; Store.save(); set(ext({ screen: "login" }, FRESH)); },
+        logout: () => { Store.signOut(); set(ext({ screen: "login", editNick: false }, FRESH)); this.flash("ออกจากระบบแล้ว"); },
+        toPerm: () => set({ screen: "perm", permNext: "login" }),
+        allowNotif: () => { Store.db.permAsked = true; Store.db.perm = "granted"; Store.db.onboarded = true; Store.save(); set({ screen: s.permNext || "login" }); this.flash("เปิดการแจ้งเตือนแล้ว"); },
+        laterNotif: () => { Store.db.permAsked = true; Store.db.perm = "later"; Store.db.onboarded = true; Store.save(); set({ screen: s.permNext || "login" }); },
+        guestIn: () => { Store.db.session = null; Store.db.guest = true; Store.db.onboarded = true; Store.save(); set(ext({ screen: "home" }, FRESH)); },
         greeting: guest ? "สวัสดี ผู้เยี่ยมชม" : "สวัสดี " + U.displayName,
         userName: U.displayName, userHandle: U.handle,
         banners: banners, hasBanners: banners.length > 0, fav: fav,
@@ -788,15 +1011,15 @@ var Component = (function () {
         lockDate: PW.thDate(T0),
         help: { hotline: D.help.trafficHotline.number, hotlineText: D.help.trafficHotline.text, hotlineSrc: PW.src(D.help.trafficHotline) },
         detailReport: () => set({ report: dl.id }),
-        forgot: () => this.flash("ยังไม่เปิดให้รีเซ็ตรหัสผ่านในเวอร์ชันนี้"),
         soon: () => this.flash("หน้านี้ยังไม่เปิดให้ใช้"),
         locate: () => this.flash("กำลังใช้ตำแหน่งปัจจุบันของคุณ"),
         goHome: () => set({ screen: "home" }),
         goSearch: () => set({ screen: "search", q: s.q != null ? s.q : "" }),
         goPlan: () => set({ screen: "plan" }), goMap: () => set({ screen: "map" }), goCompare: () => set({ screen: "compare" }),
         goSimulate: () => set({ screen: "simulate" }), goAvail: () => set({ screen: "avail" }),
-        goHistory: () => set({ screen: "history", htab: "list" }), goMonthly: () => set({ screen: "history", htab: "month" }),
-        goProfile: () => set({ screen: "profile" }), goNotif: () => set({ screen: "notif" }), goSettings: () => set({ screen: "settings" }),
+        goHistory: guest ? needLogin("ดูประวัติการจอด") : () => set({ screen: "history", htab: "list" }),
+        goMonthly: guest ? needLogin("ดูสรุปค่าใช้จ่าย") : () => set({ screen: "history", htab: "month" }),
+        goProfile: guest ? needLogin("บันทึกสถานที่โปรดและการตั้งค่า") : () => set({ screen: "profile", editNick: false }), goNotif: () => set({ screen: "notif" }), goSettings: () => set({ screen: "settings" }),
         nearMe: () => set({ screen: "map", dest: D.user.favoritePlace, dayOffset: 0, arrH: nowH }),
         q: q, onQ: (e) => set({ q: e.target.value }),
         results: results.map((p) => ext(p, { pick: () => pickDest(p.name) })),
