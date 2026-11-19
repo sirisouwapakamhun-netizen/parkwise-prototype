@@ -22,6 +22,8 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
 .disp{font-family:'LINE Seed Sans TH','Noto Sans Thai',sans-serif}
 .label{font-size:14px;font-weight:600;color:#475467}
 .btn-primary{border:none;background:#2F6BD0;color:#FFFFFF;font:inherit;font-size:16px;font-weight:600;cursor:pointer;border-radius:999px;height:54px;width:100%}
+@keyframes pwspin{to{transform:rotate(360deg)}}
+.spinner{width:36px;height:36px;border-radius:999px;border:4px solid #D6E2F3;border-top-color:#2F6BD0;animation:pwspin .9s linear infinite}
 .btn-primary:disabled{background:#C5CEDB;color:#FFFFFF;cursor:not-allowed}
 .btn-outline{border:1.5px solid #2F6BD0;background:#FFFFFF;color:#2F6BD0;font:inherit;font-size:14px;font-weight:600;cursor:pointer;border-radius:999px;min-height:46px;flex-grow:1;flex-basis:0}
 .btn-text{border:none;background:transparent;font:inherit;cursor:pointer;padding:0;color:#2F6BD0;font-size:13px;font-weight:600;min-height:44px}
@@ -59,6 +61,23 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
 
 <div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; position: relative; overflow: hidden; background: #F7F9FC; color: #344054; font-family: 'LINE Seed Sans TH', 'Noto Sans Thai', sans-serif">
 <div style="flex-grow: 1; min-height: 0; overflow-y: auto">
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+<div style="height: 844px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #F7F9FC">
+  <span style="font-family: 'LINE Seed Sans TH', 'Noto Sans Thai', sans-serif; font-weight: 800; font-size: 32px"><span style="color: #1E3A6E">Park</span><span style="color: #3F7FE0">Wise</span></span>
+  <span class="spinner" aria-hidden="true"></span>
+  <span role="status" style="font-size: 14px; color: #475467">กำลังโหลด…</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isOffline}}" hint-placeholder-val="{{ false }}">
+<div style="height: 844px; box-sizing: border-box; padding: 0 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #F7F9FC; text-align: center">
+  <span style="font-family: 'LINE Seed Sans TH', 'Noto Sans Thai', sans-serif; font-weight: 800; font-size: 32px"><span style="color: #1E3A6E">Park</span><span style="color: #3F7FE0">Wise</span></span>
+  <p role="alert" style="margin: 0; font-size: 16px; font-weight: 600; color: #1D2939">เชื่อมต่อไม่ได้ ลองอีกครั้ง</p>
+  <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #475467">ตรวจการเชื่อมต่ออินเทอร์เน็ต แล้วกดลองอีกครั้ง</p>
+  <button type="button" onClick="{{retryBoot}}" class="btn-primary" style="margin-top: 8px">ลองอีกครั้ง</button>
+</div>
+</sc-if>
+
 <sc-if value="{{isSplash}}" hint-placeholder-val="{{ true }}">
 <div style="height: 844px; position: relative; overflow: hidden; background: #DCEEFB; display: flex; flex-direction: column; align-items: center">
   <svg viewBox="0 0 390 200" width="390" height="200" aria-hidden="true" style="position: absolute; left: 0; top: 0"><ellipse cx="60" cy="70" rx="46" ry="16" fill="#FFFFFF"></ellipse><ellipse cx="86" cy="58" rx="26" ry="16" fill="#FFFFFF"></ellipse><ellipse cx="326" cy="120" rx="44" ry="14" fill="#FFFFFF"></ellipse><ellipse cx="306" cy="110" rx="22" ry="14" fill="#FFFFFF"></ellipse></svg>
@@ -190,6 +209,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
       <span style="font-size: 12px; font-weight: 800; color: #5B3FD6">✦ AI เลือกให้</span>
       <span class="disp" style="font-weight: 700; font-size: 17px; color: #1D2939">{{home.ai.name}}</span>
       <span class="stchip" style="background: {{home.ai.stBg}}; color: {{home.ai.stFg}}">{{home.ai.stText}}</span>
+      <sc-if value="{{home.ai.hasReport}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #475467">{{home.ai.report}}</span></sc-if>
       <span style="font-size: 13px; color: #475467">{{home.ai.price}} · {{home.ai.walk}}</span>
       <span style="font-size: 13px; line-height: 1.5; color: #1D2939">{{home.ai.reason}}</span>
     </button>
@@ -201,7 +221,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
       <div style="background: #FFFFFF; border: {{r.border}}; border-radius: 18px; padding: 10px 12px 10px 10px; display: flex; align-items: center; gap: 10px">
         <button type="button" onClick="{{r.open}}" style="border: none; background: transparent; color: #344054; font: inherit; cursor: pointer; text-align: left; padding: 0; display: flex; align-items: center; gap: 12px; flex-grow: 1; min-width: 0">
           <span class="avatar" style="width: 40px; height: 40px; background: {{r.color}}; color: {{r.ink}}; font-size: 16px">{{r.no}}</span>
-          <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{r.name}}</span><span style="font-size: 11px; font-weight: 600; background: {{r.tagBg}}; color: {{r.tagFg}}; border-radius: 999px; padding: 1px 8px">{{r.tag}}</span></span><span class="stchip" style="background: {{r.stBg}}; color: {{r.stFg}}">{{r.stText}}</span><span style="font-size: 12px; color: #667085">{{r.meta}}</span></span>
+          <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{r.name}}</span><span style="font-size: 11px; font-weight: 600; background: {{r.tagBg}}; color: {{r.tagFg}}; border-radius: 999px; padding: 1px 8px">{{r.tag}}</span></span><span class="stchip" style="background: {{r.stBg}}; color: {{r.stFg}}">{{r.stText}}</span><span style="font-size: 12px; color: #667085">{{r.meta}}</span><sc-if value="{{r.hasReport}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #475467">{{r.report}}</span></sc-if></span>
         </button>
         <a href="{{r.mapsUrl}}" target="_blank" rel="noopener" onClick="{{r.nav}}" class="navbtn" aria-label="นำทางไป {{r.name}} ด้วย Google Maps"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #2F6BD0; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 11l18-8-8 18-2-8z"></path></svg>นำทาง</a>
       </div>
@@ -361,6 +381,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
       <span style="font-size: 12px; font-weight: 800; color: #5B3FD6">✦ AI เลือกให้</span>
       <span class="disp" style="font-weight: 700; font-size: 17px; color: #1D2939">{{aiCard.name}}</span>
       <span class="stchip" style="background: {{aiCard.stBg}}; color: {{aiCard.stFg}}">{{aiCard.stText}}</span>
+      <sc-if value="{{aiCard.hasReport}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #475467">{{aiCard.report}}</span></sc-if>
       <span style="font-size: 13px; color: #475467">{{aiCard.price}} · {{aiCard.walk}}</span>
       <span style="font-size: 13px; line-height: 1.5; color: #1D2939">{{aiCard.reason}}</span>
     </button>
@@ -383,6 +404,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
         <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
           <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{lot.name}}</span><sc-if value="{{lot.hasTag}}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; font-weight: 600; background: {{lot.tagBg}}; color: {{lot.tagFg}}; border-radius: 999px; padding: 1px 8px">{{lot.tag}}</span></sc-if></span>
           <span class="stchip" style="background: {{lot.stBg}}; color: {{lot.stFg}}">{{lot.stText}}</span>
+          <sc-if value="{{lot.hasReport}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #475467">{{lot.report}}</span></sc-if>
           <span class="disp" style="font-weight: 700; font-size: 18px; color: #1D2939">{{lot.costLabel}} <span style="font-size: 13px; font-weight: 500; color: #667085">{{lot.perHours}}</span> </span>
           <sc-if value="{{lot.hasPromoNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #475467; background: #F7F9FC; border-radius: 8px; padding: 2px 8px; align-self: flex-start">{{lot.promoNote}}</span></sc-if>
           <span style="font-size: 12px; color: #667085">{{lot.meta}}</span>
@@ -423,6 +445,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
       </div>
     </div>
     <div style="font-size: 15px; font-weight: 700; background: {{detail.stBg}}; color: {{detail.stFg}}; border-radius: 12px; padding: 10px 12px">{{detail.stBig}}</div>
+    <sc-if value="{{detail.hasReport}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #475467">{{detail.report}}</span></sc-if>
     <div style="display: flex; gap: 6px; flex-wrap: wrap">
       <sc-if value="{{detail.hasTag}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; font-weight: 600; background: {{detail.tagBg}}; color: {{detail.tagFg}}; border-radius: 999px; padding: 3px 10px">{{detail.tag}}</span></sc-if>
       <span style="font-size: 12px; font-weight: 600; background: #EEF2F7; color: #475467; border-radius: 999px; padding: 3px 10px">{{detail.walkLabel}}</span>
@@ -1157,10 +1180,12 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <button type="button" onClick="{{favSheet.del}}" class="btn-primary" style="background: #B42318">ลบ</button>
   <button type="button" onClick="{{favSheet.keep}}" class="btn-text" style="color: #475467; font-size: 14px">ยกเลิก</button>
 </div></div></sc-if>
+<sc-if value="{{busy}}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: #1E3A6E; color: #FFFFFF; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; z-index: 40">กำลังเชื่อมต่อ…</div></sc-if>
 <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 96px; background: #1E3A6E; color: #FFFFFF; border-radius: 14px; padding: 13px 16px; font-size: 14px; display: flex; align-items: center; gap: 10px"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 11l18-8-8 18-2-8z"></path></svg>{{toast}}</div></sc-if>
 <sc-if value="{{showNav}}" hint-placeholder-val="{{ false }}"><nav aria-label="เมนูหลัก" style="flex-shrink: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E4E9F2; padding: 4px 6px 16px"><button type="button" onClick="{{goHome}}" aria-current="{{nav.home.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.home.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M3 11l9-7 9 7"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-5h4v5"></path></svg><span style="font-size: 12px; font-weight: {{nav.home.fw}}">หน้าแรก</span></button><button type="button" onClick="{{goHistory}}" aria-current="{{nav.history.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.history.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M4 12a8 8 0 1 0 2.4-5.7"></path><path d="M4 4v4h4"></path><path d="M12 8v4l3 2"></path></svg><span style="font-size: 12px; font-weight: {{nav.history.fw}}">ประวัติ</span></button><button type="button" onClick="{{goNotif}}" aria-current="{{nav.notif.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.notif.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"></path><path d="M10 20.5a2 2 0 0 0 4 0"></path></svg><span style="position: absolute; top: 8px; right: calc(50% - 16px); width: 8px; height: 8px; border-radius: 999px; background: #E0587F; border: 2px solid #FFFFFF"></span><span style="font-size: 12px; font-weight: {{nav.notif.fw}}">แจ้งเตือน</span></button><button type="button" onClick="{{goProfile}}" aria-current="{{nav.profile.cur}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; position: relative; color: {{nav.profile.fg}}; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg><span style="font-size: 12px; font-weight: {{nav.profile.fw}}">โปรไฟล์</span></button></nav></sc-if>
 </div>
 </template>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>

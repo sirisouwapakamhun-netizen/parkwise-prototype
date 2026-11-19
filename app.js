@@ -83,62 +83,241 @@ var PW = (function () {
   };
 })();
 
-/* ---------- บัญชีผู้ใช้และการตั้งค่า ----------
- * ไม่มีระบบหลังบ้าน: เก็บใน localStorage และห่อ try/catch ทุกครั้ง
- *   "parkwise.v2"               = สถานะแอป (บัญชีที่เข้าระบบอยู่ · โหมดดูก่อน · ผ่าน onboarding/ขอสิทธิ์แจ้งเตือนแล้ว)
- *   "parkwise.account:<อีเมล>" = ข้อมูลของแต่ละบัญชี (แยกคีย์ต่อบัญชี)
- * บัญชีใหม่เริ่มจากศูนย์ · ข้อมูลตัวอย่างอยู่ในบัญชีเดโมเท่านั้น
+/* ---------- 3. บัญชีและข้อมูล: Supabase ----------
+ * Cloud  = เชื่อม Supabase (supabase-js จาก CDN) — ล็อกอิน · โหลด/บันทึกข้อมูลบัญชี · รายงานสถานะ · ลบบัญชี
+ * Store  = สถานะในเครื่อง (ผ่าน onboarding · โหมดดูก่อน · ถามสิทธิ์แจ้งเตือน) + การ์ด "ถึงแล้วใช่ไหม?" ต่อบัญชี
+ * บัญชีที่เข้าอยู่ถูกโหลดมาเป็นวัตถุเดียว (acct) ให้หน้าจอใช้เหมือนเดิม · Store.save() ส่งเฉพาะส่วนที่เปลี่ยนขึ้น Supabase
+ * localStorage ห่อ try/catch ทุกครั้ง · ไม่มี service_role key หรือ secret ในหน้าเว็บ
  */
+var Cloud = (function () {
+  var CFG = window.PW_CONFIG || {};
+  var sb = null;
+  try {
+    if (window.supabase && CFG.supabaseUrl && CFG.supabaseAnonKey) {
+      sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+        auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "parkwise.auth" }
+      });
+    }
+  } catch (e) { sb = null; }
+  var NET = "เชื่อมต่อไม่ได้ ลองอีกครั้ง";
+  var TH_M = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  var TO_PREF = { money: "cheapest", walk: "least_walk", avail: "most_available" };
+  var FROM_PREF = { cheapest: "money", least_walk: "walk", most_available: "avail" };
+  var REPORT = {
+    available: { icon: "🟢", word: "ว่าง" }, almost_full: { icon: "🟡", word: "เกือบเต็ม" },
+    full: { icon: "🔴", word: "เต็ม" }, road_closed: { icon: "⛔", word: "ถนนปิด" }
+  };
+
+  // ทุกคำขอมีเวลาจำกัด → เน็ตหลุดแล้วขึ้นข้อความ ไม่ค้าง
+  function timeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")); }, ms || 15000); })]);
+  }
+  async function call(p, ms) { var r = await timeout(p, ms); if (r && r.error) throw r.error; return r ? r.data : null; }
+  function uuid() {
+    try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    var b = new Uint8Array(16); try { crypto.getRandomValues(b); } catch (e) { for (var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+  }
+  // ข้อความผิดพลาดภาษาไทย
+  function errText(e) {
+    var m = String((e && e.message) || ""), code = String((e && e.code) || ""), st = e && e.status;
+    if (!e || m === "timeout" || /fetch|network|load failed/i.test(m) || (e && e.name === "AuthRetryableFetchError")) return NET;
+    if (code === "invalid_credentials" || /invalid login credentials/i.test(m)) return "อีเมลหรือรหัสผ่านไม่ถูกต้อง ลองอีกครั้งหรือกด “ลืมรหัสผ่าน?”";
+    if (code === "email_not_confirmed" || /email not confirmed/i.test(m)) return "ยังไม่ได้ยืนยันอีเมล กด “สมัครสมาชิก” ด้วยอีเมลนี้เพื่อรับรหัสยืนยันอีกครั้ง";
+    if (st === 429 || /rate.?limit|security purposes|too many/i.test(m + " " + code)) return "ส่งรหัสบ่อยเกินไป รอสักครู่แล้วลองใหม่";
+    if (code === "otp_expired" || /token has expired|invalid/i.test(m)) return "รหัสไม่ถูกต้องหรือหมดอายุ ลองอีกครั้ง";
+    if (code === "weak_password") return "รหัสผ่านง่ายเกินไป ลองตั้งให้ยาวขึ้น";
+    if (code === "same_password") return "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม";
+    if (code === "email_address_not_authorized" || /not authorized/i.test(m)) return "ตอนนี้ระบบส่งอีเมลไปที่อีเมลนี้ไม่ได้ ลองอีเมลอื่น";
+    if (/report_rate_limited/.test(m)) return "รายงานลานนี้ได้ 1 ครั้งต่อ 10 นาที";
+    return "เกิดข้อผิดพลาด ลองอีกครั้ง";
+  }
+
+  // ---------- แปลงแถวในฐานข้อมูล ↔ บัญชีในแอป ----------
+  function monthKey(d) { return d.getFullYear() * 12 + d.getMonth(); }
+  function tripOf(r, now) {
+    var d = new Date(r.started_at);
+    var same = d.toDateString() === now.toDateString();
+    return {
+      dbId: r.id, startedAt: r.started_at, d: same ? "วันนี้" : d.getDate() + " " + TH_M[d.getMonth()],
+      time: ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2),
+      place: r.place_name || "", lotId: r.lot_id, hrs: Number(r.hours), cost: Number(r.cost), followed: !!r.followed_ai
+    };
+  }
+  function build(user, prof, favRows, histRows, notifs) {
+    var now = new Date(), cur = monthKey(now);
+    var settings = (prof && prof.settings) || {};
+    var until = prof && prof.plus_until ? new Date(prof.plus_until) : null;
+    var byMonth = {};
+    histRows.forEach(function (r) { var k = monthKey(new Date(r.started_at)); byMonth[k] = (byMonth[k] || 0) + Number(r.cost); });
+    var hasPast = Object.keys(byMonth).some(function (k) { return +k < cur; });
+    var months3 = [];
+    if (hasPast) for (var i = 3; i >= 1; i--) { var k = cur - i; months3.push({ m: TH_M[((k % 12) + 12) % 12], v: byMonth[k] || 0 }); }
+    var yearMonths = [], y0 = now.getFullYear() * 12;
+    if (Object.keys(byMonth).some(function (k) { return +k >= y0 && +k < cur; })) for (var k2 = y0; k2 < cur; k2++) yearMonths.push({ m: TH_M[k2 - y0], v: byMonth[k2] || 0 });
+    var email = (user.email || "").toLowerCase();
+    var providers = (user.app_metadata && user.app_metadata.providers) || [];
+    return {
+      uid: user.id, id: email, email: email, demo: email === Store.DEMO_ID,
+      nickname: (prof && prof.nickname) || "", picture: (prof && prof.avatar_url) || "",
+      setupDone: !!(prof && prof.setup_done), notifAsked: !!(prof && prof.notif_permission_asked),
+      viaGoogle: providers.indexOf("google") !== -1, hasPassword: providers.indexOf("email") !== -1,
+      prefs: { sort: FROM_PREF[prof && prof.preference] || "money", notif: settings.notif || {}, travelMin: settings.travelMin || 30 },
+      plus: until && until > now ? Object.assign({ plan: "monthly", method: "card", startedAt: Date.now(), trialEnds: until.getTime() }, settings.plus || {}) : null,
+      favorites: favRows.map(function (r) {
+        var f = { id: r.id, place: r.place_name, label: r.label || "", time: r.arrive_time ? String(r.arrive_time).slice(0, 5) : null };
+        if (r.weekly) f.weekly = r.weekly;
+        if (r.regular_lot) f.regularLot = r.regular_lot;
+        return f;
+      }),
+      trips: histRows.filter(function (r) { return monthKey(new Date(r.started_at)) === cur; }).map(function (r) { return tripOf(r, now); }),
+      monthsHistory: months3, yearHistory: { year: now.getFullYear(), months: yearMonths },
+      notifs: notifs
+    };
+  }
+  function plusUntil(p) {
+    if (!p) return null;
+    var base = p.trialEnds || Date.now();
+    return new Date(base + (p.plan === "yearly" ? 365 : 30) * 864e5).toISOString(); // ทดลองฟรี 7 วัน + รอบที่จ่าย (จำลอง)
+  }
+  function rowsOf(a) {
+    var favs = {};
+    a.favorites.forEach(function (f) {
+      favs[f.id] = { place_name: f.place, label: f.label || null, arrive_time: f.time || null, weekly: f.weekly && Object.keys(f.weekly).length ? f.weekly : null, regular_lot: f.regularLot || null };
+    });
+    return {
+      profile: {
+        nickname: a.nickname || null, preference: TO_PREF[a.prefs.sort] || "cheapest",
+        settings: { notif: a.prefs.notif || {}, travelMin: a.prefs.travelMin || 30, plus: a.plus || null },
+        plus_until: plusUntil(a.plus), notif_permission_asked: !!a.notifAsked, setup_done: !!a.setupDone
+      },
+      favs: favs
+    };
+  }
+
+  // ---------- บันทึกเฉพาะส่วนที่เปลี่ยน (ทีละคำขอ ตามลำดับ) ----------
+  var current = null, snap = null, chain = Promise.resolve(), onError = function () {};
+  var J = JSON.stringify;
+  function setCurrent(a) { current = a; snap = a ? JSON.parse(J(rowsOf(a))) : null; }
+  async function push(a) {
+    if (!sb || !a || a !== current) return;
+    var now = rowsOf(a);
+    if (J(now.profile) !== J(snap.profile)) {
+      await call(sb.from("profiles").update(now.profile).eq("id", a.uid));
+      snap.profile = now.profile;
+    }
+    var ids = Object.keys(now.favs);
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i], row = now.favs[id];
+      if (!snap.favs[id]) await call(sb.from("favorites").insert(Object.assign({ id: id, user_id: a.uid }, row)));
+      else if (J(row) !== J(snap.favs[id])) await call(sb.from("favorites").update(row).eq("id", id));
+      else continue;
+      snap.favs[id] = row;
+    }
+    var gone = Object.keys(snap.favs).filter(function (id) { return !now.favs[id]; });
+    for (var g = 0; g < gone.length; g++) { await call(sb.from("favorites").delete().eq("id", gone[g])); delete snap.favs[gone[g]]; }
+    var fresh = a.trips.filter(function (t) { return !t.dbId; });
+    for (var t = 0; t < fresh.length; t++) {
+      var tr = fresh[t], tid = uuid(), at = tr.startedAt || new Date().toISOString();
+      await call(sb.from("parking_history").insert({ id: tid, user_id: a.uid, lot_id: tr.lotId, started_at: at, hours: tr.hrs, cost: tr.cost || 0, place_name: tr.place || null, followed_ai: !!tr.followed }));
+      tr.dbId = tid; tr.startedAt = at;
+    }
+  }
+  function sync(a) { chain = chain.then(function () { return push(a); }).catch(function (e) { onError(errText(e)); }); return chain; }
+
+  // ---------- รายงานสถานะจากผู้ใช้ (view: ไม่มีข้อมูลว่าใครรายงาน) ----------
+  var reports = {};
+  async function loadReports() {
+    if (!sb) return reports;
+    var rows = await call(sb.from("recent_status_reports").select("lot_id,status,created_at").order("created_at", { ascending: false }), 10000);
+    var next = {};
+    (rows || []).forEach(function (r) { if (!next[r.lot_id]) next[r.lot_id] = { status: r.status, at: new Date(r.created_at).getTime() }; });
+    reports = next;
+    return reports;
+  }
+  function reportLine(lotId) {
+    var r = reports[lotId];
+    if (!r || !REPORT[r.status]) return "";
+    var mins = Math.max(1, Math.round((Date.now() - r.at) / 60000));
+    if (mins > 90) return "";
+    return REPORT[r.status].icon + " มีผู้ใช้รายงานว่า" + REPORT[r.status].word + " · " + mins + " นาทีที่แล้ว";
+  }
+
+  function takeUrlError() {
+    var q = new URLSearchParams(location.search), h = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+    var err = q.get("error") || h.get("error") || q.get("error_code") || h.get("error_code");
+    if (err) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+    return err || null;
+  }
+
+  return {
+    enabled: !!sb, NET: NET, errText: errText, uuid: uuid, REPORT: REPORT, reportLine: reportLine, takeUrlError: takeUrlError,
+    onError: function (f) { onError = f; },
+    sync: sync, setCurrent: setCurrent,
+    // บัญชีที่ล็อกอินค้างไว้ (session ของ Supabase)
+    currentUser: async function () { if (!sb) return null; var d = await call(sb.auth.getSession(), 10000); return d && d.session ? d.session.user : null; },
+    load: async function (user, notifs) {
+      var res = await Promise.all([
+        call(sb.from("profiles").select("*").eq("id", user.id).maybeSingle()),
+        call(sb.from("favorites").select("*").order("created_at", { ascending: true })),
+        call(sb.from("parking_history").select("*").order("started_at", { ascending: false }))
+      ]);
+      var prof = res[0];
+      if (!prof) { await call(sb.from("profiles").insert({ id: user.id })); prof = { id: user.id }; }
+      return build(user, prof, res[1] || [], res[2] || [], notifs);
+    },
+    signInPassword: async function (email, pw) { var d = await call(sb.auth.signInWithPassword({ email: email, password: pw })); return d.user; },
+    emailRegistered: function (email) { return call(sb.rpc("email_registered", { p_email: email })); },
+    sendSignupOtp: function (email) { return call(sb.auth.signInWithOtp({ email: email, options: { shouldCreateUser: true } })); },
+    sendResetOtp: function (email) { return call(sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); },
+    verify: async function (email, token, type) { var d = await call(sb.auth.verifyOtp({ email: email, token: token, type: type })); return d.user; },
+    setPassword: async function (pw) { var d = await call(sb.auth.updateUser({ password: pw })); return d.user; },
+    google: function () { return call(sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } })); },
+    signOut: async function () { setCurrent(null); if (sb) { try { await timeout(sb.auth.signOut({ scope: "local" }), 5000); } catch (e) {} } },
+    report: function (lotId, status) { return call(sb.from("status_reports").insert({ lot_id: lotId, status: status })); },
+    loadReports: loadReports,
+    // ลบบัญชี: Vercel Function ตรวจ token ของผู้ใช้ แล้วลบด้วย service_role key ฝั่งเซิร์ฟเวอร์
+    deleteAccount: async function () {
+      var d = await call(sb.auth.getSession(), 10000), tok = d && d.session && d.session.access_token;
+      if (!tok) throw new Error("no session");
+      var r = await timeout(fetch("/api/delete-account", { method: "POST", headers: { Authorization: "Bearer " + tok } }));
+      var body = {}; try { body = await r.json(); } catch (e) {}
+      if (!r.ok) { var e2 = new Error(body.error || "delete failed"); e2.status = r.status; throw e2; }
+      return true;
+    }
+  };
+})();
+
 var Store = (function () {
-  var KEY = "parkwise.v2", AKEY = "parkwise.account:", DEMO_ID = "demo@parkwise.app";
+  var KEY = "parkwise.v2", NKEY = "parkwise.notifs:", DEMO_ID = "demo@parkwise.app";
   function read(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  function drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
-  function clone(v) { return JSON.parse(JSON.stringify(v)); }
-  var db = read(KEY) || {};
-  var cache = {};
-  // ย้ายข้อมูลรูปแบบเก่า (ทุกบัญชีอยู่ในคีย์เดียว) ไปเป็นคีย์แยกต่อบัญชี
-  if (db.accounts) { Object.keys(db.accounts).forEach(function (id) { write(AKEY + id, db.accounts[id]); }); delete db.accounts; write(KEY, db); }
-  function account(id) { if (!id) return null; if (!(id in cache)) cache[id] = read(AKEY + id); return cache[id]; }
-  function save() { write(KEY, db); Object.keys(cache).forEach(function (id) { if (cache[id]) write(AKEY + id, cache[id]); }); }
-  // แฮชอย่างง่าย เพื่อไม่เก็บรหัสผ่านเป็นข้อความตรง ๆ (เดโมเท่านั้น ไม่ใช่ความปลอดภัยระดับจริง)
-  function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return "h" + h.toString(16); }
+  var db = read(KEY) || {};        // onboarded · guest · permAsked · perm · guestNotifs (สถานะของเครื่องนี้)
+  delete db.session; delete db.accounts;
+  var acct = null;                 // บัญชีที่เข้าอยู่ (โหลดจาก Supabase)
   // ตรวจรูปแบบอีเมล → { id, kind } หรือ { err }
   function parseId(raw) {
     var v = (raw || "").trim();
     if (!v) return { err: "กรุณากรอกอีเมล" };
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? { id: v.toLowerCase(), kind: "email" } : { err: "รูปแบบอีเมลไม่ถูกต้อง เช่น name@example.com" };
   }
-  function display(id) { return id; }
-  // บัญชีใหม่: ไม่มีสถานที่โปรด ประวัติ ค่าใช้จ่าย หรือรายงานสถานะ
-  function newAccount(id, kind, extra) {
-    var a = Object.assign({
-      id: id, kind: kind, pw: null, nickname: "", createdAt: Date.now(),
-      prefs: { sort: "money", travelMin: 30 }, favorites: [], plus: null, notifs: [], trips: []
-    }, extra || {});
-    cache[id] = a; write(AKEY + id, a); return a;
+  function notifsOf(uid) {
+    var n = read(NKEY + uid);
+    return Array.isArray(n) ? n : [];
   }
-  function deleteAccount(id) { cache[id] = null; drop(AKEY + id); if (db.session === id) db.session = null; write(KEY, db); }
-  // บัญชีเดโม (demo@parkwise.app / parkwise123 · ระบุใน README เท่านั้น): ข้อมูลตัวอย่างทั้งหมดอยู่ที่นี่
-  function ensureDemo() {
-    if (account(DEMO_ID)) return;
-    newAccount(DEMO_ID, "email", {
-      pw: hash("parkwise123"), nickname: "น้องพาร์ค", demo: true,
-      favorites: [{ id: "fdemo", place: "มธ. ท่าพระจันทร์", label: "เรียน", time: "09:00", regularLot: PW.D.user.regularLot }],
-      trips: clone(PW.D.trips), monthsHistory: clone(PW.D.monthsHistory), yearHistory: clone(PW.D.yearHistory),
-      notifs: [{ id: "ndemo", lotId: "wat-mahathat", lotName: "วัดมหาธาตุ", sendAt: Date.now() - 20 * 60000, answered: null }]
-    });
+  function save() {
+    write(KEY, db);
+    if (acct) { write(NKEY + acct.uid, acct.notifs || []); Cloud.sync(acct); }
   }
-  ensureDemo();
   return {
-    db: db, save: save, hash: hash, parseId: parseId, display: display, newAccount: newAccount, account: account,
-    OTP_TEST: "123456", // รหัส OTP ทดสอบ (ระบุใน README เท่านั้น ไม่แสดงบนจอ)
-    DEMO_ID: DEMO_ID, deleteAccount: deleteAccount,
-    user: function () { return db.session ? account(db.session) : null; },
-    signIn: function (id) { db.session = id; db.guest = false; save(); },
-    signOut: function () { db.session = null; db.guest = false; save(); },
+    db: db, save: save, parseId: parseId, display: function (id) { return id; }, DEMO_ID: DEMO_ID, notifsOf: notifsOf,
+    user: function () { return acct; },
+    setUser: function (a) { acct = a; Cloud.setCurrent(a); },
+    signOut: function () { acct = null; Cloud.setCurrent(null); db.guest = false; write(KEY, db); },
     // หน้าแรกที่เปิด: เข้าระบบอยู่/ดูก่อน → หน้าแรก · เคยผ่าน onboarding → หน้าเข้าใช้ · ครั้งแรก → splash
-    startScreen: function () { return (db.session && account(db.session)) || db.guest ? "home" : db.onboarded ? "login" : "splash"; }
+    startScreen: function () { return acct || db.guest ? "home" : db.onboarded ? "login" : "splash"; }
   };
 })();
 
@@ -275,6 +454,42 @@ var Component = (function () {
       var entry = st[i]; st.length = i;
       this._go(ext(ON_BACK, entry, patch));
     }
+    // ===== 3. Supabase: เข้าบัญชี (โหลดข้อมูล) / เปิดแอป / รายงานล่าสุด =====
+    async enter(user) {
+      const a = await Cloud.load(user, Store.notifsOf(user.id));
+      // บัญชีเดโม: การ์ด "ถึงแล้วใช่ไหม?" ตัวอย่าง 1 ใบ (การ์ดเก็บในเครื่อง)
+      if (a.demo && !a.notifs.length) a.notifs.push({ id: "ndemo", lotId: "wat-mahathat", lotName: "วัดมหาธาตุ", sendAt: Date.now() - 20 * 60000, answered: null });
+      Store.setUser(a); Store.db.guest = false; Store.save();
+      return a;
+    }
+    async boot() {
+      const urlErr = Cloud.takeUrlError();
+      const keep = !!this.props.start; // เปิดหน้าตรง ๆ (?start=) สำหรับเดโม/ทดสอบ → ไม่เปลี่ยนหน้า
+      if (!Cloud.enabled) { if (!keep) this._go({ screen: Store.startScreen() }); return; }
+      if (!keep) this._go({ screen: "loading" });
+      try {
+        const user = await Cloud.currentUser();
+        if (user) {
+          const a = await this.enter(user);
+          let pd = null;
+          try { pd = JSON.parse(sessionStorage.getItem("pw_pending") || "null"); sessionStorage.removeItem("pw_pending"); } catch (e) {}
+          if (pd) this._pending = pd;
+          if (!keep) {
+            if (!a.setupDone) this._go({ screen: "setup", setupSocial: a.viaGoogle, suNick: a.nickname || a.email.split("@")[0], suSort: a.prefs.sort });
+            else if (pd && this._afterSignIn) this._afterSignIn();
+            else this._go({ screen: "home" });
+          }
+        } else if (!keep) {
+          this._go({ screen: urlErr ? "login" : Store.startScreen(), loginErr: urlErr ? "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง" : null });
+        }
+      } catch (e) {
+        if (!keep) this._go({ screen: "offline" });
+      }
+      this.refreshReports();
+      clearInterval(this._repTimer);
+      this._repTimer = setInterval(() => this.refreshReports(), 60000); // รายงานใหม่ + "n นาทีที่แล้ว"
+    }
+    refreshReports() { Cloud.loadReports().then(() => this.setState({ repTick: Date.now() })).catch(() => {}); }
     flash(msg) {
       this.setState({ toast: msg });
       clearTimeout(this._t);
@@ -424,6 +639,8 @@ var Component = (function () {
       // เวลาส่ง = ตอนกดนำทาง + เวลาเดินทางจากบ้าน + 10 นาที · ตอบได้ในหน้าแจ้งเตือนและล็อกสกรีน
       const statusList = acct ? (acct.notifs = acct.notifs || []) : (Store.db.guestNotifs = Store.db.guestNotifs || []);
       const THANKS = "ขอบคุณ ข้อมูลของคุณช่วยให้คนอื่นตัดสินใจได้ดีขึ้น";
+      // ส่งรายงานขึ้น Supabase (คนอื่นเห็นแบบไม่ระบุตัวตน) แล้วโหลดรายงานล่าสุดใหม่
+      const sendReport = (lotId, status) => Cloud.report(lotId, status).then(() => this.refreshReports()).catch((e) => this.flash(Cloud.errText(e)));
       // แสดงเฉพาะการ์ดที่ถึงเวลาส่งแล้ว · ตอบแล้วขึ้น "ขอบคุณที่ช่วยรายงาน" แล้วหายไปภายใน 3 วิ
       const nowMs = Date.now();
       const statusNotifs = statusList.filter((n) => (!n.answered && n.sendAt <= nowMs) || (n.answered && nowMs - n.answeredAt < 2500)).map((n) => {
@@ -432,10 +649,13 @@ var Component = (function () {
           title: "ถึง " + n.lotName + " แล้วใช่ไหม?", body: "แตะเพื่อบอกว่าที่จอดเป็นอย่างไร",
           when: "ส่งเมื่อ " + PW.minToStr(d.getHours() * 60 + d.getMinutes()),
           thanks: !!n.answered, ask: !n.answered,
-          opts: [["🟢", "ว่าง"], ["🟡", "เกือบเต็ม"], ["🔴", "เต็ม"]].map((o) => ({ icon: o[0], t: o[1], aria: o[1] + " ที่ " + n.lotName,
+          opts: [["🟢", "ว่าง", "available"], ["🟡", "เกือบเต็ม", "almost_full"], ["🔴", "เต็ม", "full"]].map((o) => ({ icon: o[0], t: o[1], aria: o[1] + " ที่ " + n.lotName,
             pick: () => {
+              // โหมดดูก่อน: ชวนสมัคร/เข้าสู่ระบบ แล้วกลับมาส่งรายงานต่อ
+              if (!acct) return set({ guestSheet: "รายงานสถานะที่จอด", guestAction: { type: "report", lotId: n.lotId, status: o[2], notifId: n.id } });
               n.answered = o[1]; n.answeredAt = Date.now(); Store.save(); set({ prefTick: Date.now() });
               setTimeout(() => this.setState({ prefTick: Date.now() }), 2600); // ซ่อนการ์ดหลังขอบคุณ
+              sendReport(n.lotId, o[2]);
             } }))
         };
       });
@@ -447,7 +667,7 @@ var Component = (function () {
         for (let i = statusList.length - 1; i >= 0; i--) if (!statusList[i].answered) statusList.splice(i, 1);
         statusList.unshift({ id: "n" + Date.now(), lotId: l.id, lotName: l.name, sendAt: Date.now() + (travelMin + 10) * 60000, answered: null });
         Store.save();
-        const trip = { d: "วันนี้", time: time, place: place, lotId: l.id, hrs: hours, cost: c || 0, followed: !!followed };
+        const trip = { d: "วันนี้", time: time, place: place, lotId: l.id, hrs: hours, cost: c || 0, followed: !!followed, startedAt: new Date().toISOString() };
         if (acct) { acct.trips.unshift(trip); Store.save(); } // โหมดดูก่อน: ไม่บันทึกประวัติ
         // วาดหน้าจอใหม่หลังจบคลิก เพื่อไม่ให้ลิงก์ถูกลบออกก่อนเบราว์เซอร์เปิดแท็บใหม่
         setTimeout(() => { this.flash("เปิด Google Maps ไป " + l.name + " แล้ว"); }, 0);
@@ -477,6 +697,7 @@ var Component = (function () {
           sub2: PW.money(l.cost) + (l.cost == null ? "" : " / " + hours + " ชม.") + " · " + walkText(l),
           meta: walkText(l) + " · " + l.walk.meters + " ม.",
           stText: l.st.closed ? l.st.short : L.icon + " " + L.word + " · " + arr,
+          report: Cloud.reportLine(l.id), hasReport: !!Cloud.reportLine(l.id),
           stBg: L.bg, stFg: L.fg,
           hasTag: tag.t !== "", tag: tag.t, tagBg: tag.bg, tagFg: tag.fg,
           border: isTop ? "2px solid #3F7FE0" : "1px solid #E4E9F2",
@@ -492,7 +713,7 @@ var Component = (function () {
         name: d.name, stText: d.st.closed ? d.st.short : PW.LEVELS[d.st.idx].icon + " " + PW.LEVELS[d.st.idx].word + " · " + timeLabel,
         stBg: PW.LEVELS[d.st.idx].bg, stFg: PW.LEVELS[d.st.idx].fg,
         price: PW.money(d.cost) + (d.cost == null ? "" : " / " + hours + " ชม."), walk: walkText(d), reason: reason,
-        mapsUrl: mapsUrl(d), nav: d.nav, open: d.open
+        mapsUrl: mapsUrl(d), nav: d.nav, open: d.open, report: Cloud.reportLine(d.id), hasReport: !!Cloud.reportLine(d.id)
       } : null;
       const aiCard = AI ? aiCardOf(bestD, AI.reason, arr) : null;
       const pins = scored.map((l) => ({
@@ -840,7 +1061,7 @@ var Component = (function () {
       const homeOpen = () => goHomePlanCompare;
       const homeAiCard = homeAI ? (() => {
         const l = homeAI.pick, L = PW.LEVELS[l.st.idx];
-        return { name: l.name, stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg,
+        return { name: l.name, stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, report: Cloud.reportLine(l.id), hasReport: !!Cloud.reportLine(l.id), 
           price: PW.money(l.cost) + (l.cost == null ? "" : " / " + hours + " ชม."), walk: walkText(l), reason: homeAI.reason,
           mapsUrl: mapsUrl(l), nav: () => startNav(l, PW.minToStr(planM), planDest, l.cost, true), open: homeOpen(l) };
       })() : null;
@@ -848,7 +1069,7 @@ var Component = (function () {
         const L = PW.LEVELS[x.st.idx], col = PW.stColor(x.st.idx), tg = reasonTag(x);
         return {
           no: i + 1, color: col[0], ink: col[1], name: x.name,
-          stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg,
+          stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, report: Cloud.reportLine(x.id), hasReport: !!Cloud.reportLine(x.id), 
           meta: walkText(x) + " · " + PW.money(x.cost) + (x.cost == null ? "" : " / " + hours + " ชม."),
           tag: tg.t, tagBg: tg.bg, tagFg: tg.fg, border: "1px solid #E4E9F2",
           mapsUrl: mapsUrl(x), nav: () => startNav(x, PW.minToStr(planM), planDest, x.cost, false), open: homeOpen(x)
@@ -891,7 +1112,7 @@ var Component = (function () {
         onTime: (e) => { if (validTime(e.target.value)) setFs({ time: e.target.value }); },
         save: () => {
           if (!acct) return;
-          const item = { id: fs.id || "f" + Date.now(), place: fs.place, label: (fs.label || "").trim() || "ที่ไปบ่อย", time: fs.timeOn ? fs.time : null };
+          const item = { id: fs.id || Cloud.uuid(), place: fs.place, label: (fs.label || "").trim() || "ที่ไปบ่อย", time: fs.timeOn ? fs.time : null };
           const i = acct.favorites.findIndex((f) => f.id === item.id);
           if (i === -1) acct.favorites.push(item); else acct.favorites[i] = ext(acct.favorites[i], item);
           Store.save();
@@ -1063,10 +1284,17 @@ var Component = (function () {
         set(ext({ screen: pd.screen }, pd.state || {}, FRESH, { guestSheet: null }));
         if (pd.action && pd.action.type === "saveFav") this.setState(favSheetFor(null, pd.action.place));
         if (pd.action && pd.action.type === "screen") this.setState(pd.action.state);
+        if (pd.action && pd.action.type === "report") {
+          const gn = (Store.db.guestNotifs || []).find((x) => x.id === pd.action.notifId);
+          if (gn) { gn.answered = "ส่งแล้ว"; gn.answeredAt = Date.now(); Store.save(); }
+          sendReport(pd.action.lotId, pd.action.status); this.flash("ส่งรายงานแล้ว ขอบคุณที่ช่วยรายงาน");
+        }
       };
-      const afterSignIn = () => (Store.db.permAsked ? resume() : set(ext({ screen: "perm", permNext: "__resume" }, FRESH)));
+      const afterSignIn = () => { const u = Store.user(); return Store.db.permAsked || (u && u.notifAsked) ? resume() : set(ext({ screen: "perm", permNext: "__resume" }, FRESH)); };
+      this._afterSignIn = afterSignIn;
       const parsed = Store.parseId(s.authId || "");
-      const found = parsed.id ? Store.account(parsed.id) : null;
+      // คำขอที่ต้องรอเครือข่าย: กันกดซ้ำ + แสดงแถบ "กำลังเชื่อมต่อ…"
+      const run = async (fn) => { if (this.state && this.state.busy) return; this.setState({ busy: true }); try { await fn(); } finally { this.setState({ busy: false }); } };
       const startOtp = (mode, id) => {
         set({ screen: "otp", otpMode: mode, otpId: id, otp: "", otpErr: null, otpSentAt: Date.now() });
         clearInterval(this._otpTimer);
@@ -1089,37 +1317,47 @@ var Component = (function () {
         goSignup: () => set(ext({ screen: "signupId", setupSocial: false }, FRESH)),
         goForgot: () => set(ext({ screen: "forgotId" }, FRESH, { authId: s.authId || "" })),
         back: () => this.navBack(),
-        google: () => set({ loginErr: LOGIN_FAIL }),
+        // Google ผ่าน Supabase: ไปหน้า Google แล้วกลับมาที่แอป (บัญชีใหม่ → ตั้งค่าเริ่มต้น · บัญชีเดิม → หน้าแรก)
+        google: () => run(async () => {
+          if (!Cloud.enabled) return set({ loginErr: LOGIN_FAIL });
+          try { if (this._pending) sessionStorage.setItem("pw_pending", JSON.stringify(this._pending)); } catch (e) {}
+          try { await Cloud.google(); } catch (e) { set({ loginErr: Cloud.errText(e) === Cloud.NET ? Cloud.NET : LOGIN_FAIL }); }
+        }),
         err: s.loginErr || "", hasErr: !!s.loginErr,
         // เข้าสู่ระบบ
         pw: s.pw || "", pwErr: s.pwErr, pwType: pwType, eye: eye, togglePw: () => set({ showPw: !s.showPw }),
         onPw: (e) => set({ pw: e.target.value, pwErr: null }),
-        signin: () => {
+        signin: () => run(async () => {
           if (parsed.err) return set({ authErr: parsed.err });
-          if (!found || !found.pw) return set({ authErr: "ไม่พบบัญชีนี้ ตรวจอีเมลอีกครั้ง หรือสมัครสมาชิก" });
-          if (found.pw !== Store.hash(s.pw || "")) return set({ pwErr: "รหัสผ่านไม่ถูกต้อง ลองอีกครั้งหรือกด “ลืมรหัสผ่าน?”" });
-          Store.signIn(parsed.id); afterSignIn();
-        },
-        // สมัครสมาชิก ①
-        signupNext: () => {
+          if (!s.pw) return set({ pwErr: "กรุณากรอกรหัสผ่าน" });
+          try { const user = await Cloud.signInPassword(parsed.id, s.pw); await this.enter(user); afterSignIn(); }
+          catch (e) { set({ pwErr: Cloud.errText(e) }); }
+        }),
+        // สมัครสมาชิก ①: มีบัญชีแล้ว → ชวนเข้าสู่ระบบ · ยังไม่มี → ส่งรหัส 6 หลักทางอีเมล
+        signupNext: () => run(async () => {
           if (parsed.err) return set({ authErr: parsed.err });
-          if (found && found.pw) return set({ authErr: "มีบัญชีนี้แล้ว", authExists: true });
-          startOtp("signup", parsed.id);
-        },
-        // ลืมรหัสผ่าน ①
-        forgotNext: () => {
+          try {
+            if (await Cloud.emailRegistered(parsed.id)) return set({ authErr: "มีบัญชีนี้แล้ว", authExists: true });
+            await Cloud.sendSignupOtp(parsed.id);
+            startOtp("signup", parsed.id);
+          } catch (e) { set({ authErr: Cloud.errText(e) }); }
+        }),
+        // ลืมรหัสผ่าน ①: ส่งรหัส 6 หลักทางอีเมล
+        forgotNext: () => run(async () => {
           if (parsed.err) return set({ authErr: parsed.err });
-          if (!found || !found.pw) return set({ authErr: "ไม่พบบัญชีนี้ ตรวจอีเมลอีกครั้ง" });
-          startOtp("reset", parsed.id);
-        }
+          try { await Cloud.sendResetOtp(parsed.id); startOtp("reset", parsed.id); }
+          catch (e) { set({ authErr: Cloud.errText(e) }); }
+        })
       };
       // OTP 6 หลัก
       const otpDigits = (s.otp || "").split("");
       const left = Math.max(0, 60 - Math.floor((Date.now() - (s.otpSentAt || 0)) / 1000));
-      const verifyOtp = (code) => {
-        if (code === Store.OTP_TEST) set({ screen: "setpw", pw1: "", pw2: "", setErr: null, accept: false, showPw: false });
-        else set({ otp: "", otpErr: "รหัสไม่ถูกต้อง ลองอีกครั้ง" });
-      };
+      const verifyOtp = (code) => run(async () => {
+        try {
+          await Cloud.verify(s.otpId, code, s.otpMode === "reset" ? "recovery" : "email");
+          set({ screen: "setpw", pw1: "", pw2: "", setErr: null, accept: false, showPw: false });
+        } catch (e) { set({ otp: "", otpErr: Cloud.errText(e) }); }
+      });
       const otp = {
         mode: s.otpMode, signup: s.otpMode === "signup",
         title: s.otpMode === "reset" ? "ลืมรหัสผ่าน" : "ยืนยันตัวตน",
@@ -1141,7 +1379,10 @@ var Component = (function () {
         verify: () => verifyOtp(s.otp || ""),
         resendText: left > 0 ? "ส่งรหัสอีกครั้งได้ใน " + left + " วินาที" : "ส่งรหัสอีกครั้ง",
         resendFg: left > 0 ? "#98A2B3" : "#2F6BD0",
-        resend: () => { if (left === 0) { startOtp(s.otpMode, s.otpId); this.flash("ส่งรหัสใหม่แล้ว"); } },
+        resend: () => { if (left === 0) run(async () => {
+          try { await (s.otpMode === "reset" ? Cloud.sendResetOtp(s.otpId) : Cloud.sendSignupOtp(s.otpId)); startOtp(s.otpMode, s.otpId); this.flash("ส่งรหัสใหม่แล้ว"); }
+          catch (e) { set({ otpErr: Cloud.errText(e) }); }
+        }); },
         back: () => this.navBack()
       };
       // ตั้งรหัสผ่าน (สมัครใหม่ ③ / ลืมรหัสผ่าน)
@@ -1152,20 +1393,22 @@ var Component = (function () {
         on1: (e) => set({ pw1: e.target.value, setErr: null }), on2: (e) => set({ pw2: e.target.value, setErr: null }),
         togglePw: () => set({ showPw: !s.showPw }), toggleAccept: () => set({ accept: !s.accept, setErr: null }),
         cta: s.otpMode === "reset" ? "บันทึกรหัสผ่านใหม่" : "ถัดไป",
-        submit: () => {
+        submit: () => run(async () => {
           const a = s.pw1 || "", b = s.pw2 || "";
           if (a.length < 8) return set({ setErr: "รหัสผ่านต้องมีอย่างน้อย 8 ตัว" });
           if (a !== b) return set({ setErr: "รหัสผ่านทั้งสองช่องไม่ตรงกัน" });
           if (s.otpMode === "signup" && !s.accept) return set({ setErr: "กรุณายอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัว" });
           const id = s.otpId;
-          if (s.otpMode === "reset") {
-            const ac = Store.account(id); if (ac) { ac.pw = Store.hash(a); Store.save(); }
-            this.navBackTo("signin", ext(FRESH, { authId: id })); return this.flash("ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบได้เลย");
-          }
-          const ac = Store.newAccount(id, "email");
-          ac.pw = Store.hash(a); Store.save(); Store.signIn(id);
-          set({ screen: "setup", setupSocial: false, suNick: id.indexOf("@") > 0 ? id.split("@")[0] : "", suSort: "money" });
-        },
+          try {
+            const user = await Cloud.setPassword(a);
+            if (s.otpMode === "reset") {
+              await Cloud.signOut(); Store.signOut();
+              this.navBackTo("signin", ext(FRESH, { authId: id })); return this.flash("ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบได้เลย");
+            }
+            const ac = await this.enter(user);
+            set({ screen: "setup", setupSocial: false, suNick: ac.nickname || id.split("@")[0], suSort: ac.prefs.sort || "money" });
+          } catch (e) { set({ setErr: Cloud.errText(e) }); }
+        }),
         back: () => this.navBack()
       };
       // ตั้งค่าเริ่มต้น ④ (ข้ามได้) — ชื่อเล่น + อยากได้ที่จอดแบบไหน เท่านั้น
@@ -1178,38 +1421,50 @@ var Component = (function () {
           const ac = Store.user();
           if (!ac) return set({ screen: "login" });
           ac.nickname = (s.suNick || "").trim() || ac.nickname || "ผู้ใช้ ParkWise";
-          ac.prefs.sort = s.suSort || "money";
+          ac.prefs.sort = s.suSort || "money"; ac.setupDone = true;
           Store.save(); afterSignIn();
         },
-        skip: () => { const ac = Store.user(); if (ac && !ac.nickname) { ac.nickname = "ผู้ใช้ ParkWise"; Store.save(); } afterSignIn(); }
+        skip: () => { const ac = Store.user(); if (ac) { if (!ac.nickname) ac.nickname = "ผู้ใช้ ParkWise"; ac.setupDone = true; Store.save(); } afterSignIn(); }
       };
       // โปรไฟล์: แก้ชื่อเล่น / เปลี่ยนรหัสผ่าน / ออกจากระบบ / ลบบัญชี (ถามยืนยัน 2 ชั้น)
-      const isDemo = !!acct && acct.id === Store.DEMO_ID;
+      const isDemo = !!acct && acct.demo;
       const profile = {
         editing: !!s.editNick, notEditing: !s.editNick, nick: s.nickDraft != null ? s.nickDraft : U.displayName,
         startEdit: () => set({ editNick: true, nickDraft: U.displayName }),
         onNick: (e) => set({ nickDraft: e.target.value }),
         saveNick: () => { if (acct) { acct.nickname = (s.nickDraft || "").trim() || acct.nickname; Store.save(); } set({ editNick: false, nickDraft: null }); this.flash("บันทึกชื่อเล่นแล้ว"); },
         cancelNick: () => set({ editNick: false, nickDraft: null }),
-        changePw: () => set({ screen: "changepw", cp0: "", cp1: "", cp2: "", cpErr: null, showPw: false }),
+        changePw: () => (isDemo ? this.flash("บัญชีเดโมเปลี่ยนรหัสผ่านไม่ได้") : set({ screen: "changepw", cp0: "", cp1: "", cp2: "", cpErr: null, showPw: false })),
         askDelete: () => (isDemo ? this.flash("บัญชีเดโมลบไม่ได้") : set({ delAcct: 1 })),
         delStep1: s.delAcct === 1, delStep2: s.delAcct === 2,
         delNext: () => set({ delAcct: 2 }),
         delCancel: () => set({ delAcct: 0 }),
-        delConfirm: () => { if (acct && !isDemo) Store.deleteAccount(acct.id); Store.signOut(); set(ext({ screen: "login", delAcct: 0, editNick: false }, FRESH)); this.flash("ลบบัญชีแล้ว"); }
+        // ลบบัญชีจริงใน Supabase (ผ่าน api/delete-account) · บัญชีเดโมลบไม่ได้
+        delConfirm: () => run(async () => {
+          if (!acct || isDemo) { set({ delAcct: 0 }); return this.flash("บัญชีเดโมลบไม่ได้"); }
+          try { await Cloud.deleteAccount(); await Cloud.signOut(); Store.signOut(); set(ext({ screen: "login", delAcct: 0, editNick: false }, FRESH)); this.flash("ลบบัญชีแล้ว"); }
+          catch (e) { set({ delAcct: 0 }); this.flash(e.status === 403 ? "บัญชีเดโมลบไม่ได้" : e.status ? "ลบบัญชีไม่สำเร็จ ลองอีกครั้ง" : Cloud.errText(e)); }
+        })
       };
       const changepw = {
         cp0: s.cp0 || "", cp1: s.cp1 || "", cp2: s.cp2 || "", err: s.cpErr, type: pwType, eye: eye,
         on0: (e) => set({ cp0: e.target.value, cpErr: null }), on1: (e) => set({ cp1: e.target.value, cpErr: null }), on2: (e) => set({ cp2: e.target.value, cpErr: null }),
         togglePw: () => set({ showPw: !s.showPw }),
-        submit: () => {
+        submit: () => run(async () => {
           if (!acct) return;
-          if (acct.pw && acct.pw !== Store.hash(s.cp0 || "")) return set({ cpErr: "รหัสผ่านปัจจุบันไม่ถูกต้อง" });
+          if (acct.hasPassword && !s.cp0) return set({ cpErr: "กรุณากรอกรหัสผ่านปัจจุบัน" });
           if ((s.cp1 || "").length < 8) return set({ cpErr: "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัว" });
           if (s.cp1 !== s.cp2) return set({ cpErr: "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน" });
-          acct.pw = Store.hash(s.cp1); Store.save(); this.navBackTo("profile", { cp0: "", cp1: "", cp2: "" }); this.flash("เปลี่ยนรหัสผ่านแล้ว");
-        },
-        hasCurrent: !!(acct && acct.pw)
+          try {
+            if (acct.hasPassword) {
+              try { await Cloud.signInPassword(acct.email, s.cp0); }
+              catch (e) { const t = Cloud.errText(e); return set({ cpErr: t === Cloud.NET ? t : "รหัสผ่านปัจจุบันไม่ถูกต้อง" }); }
+            }
+            await Cloud.setPassword(s.cp1); acct.hasPassword = true;
+            this.navBackTo("profile", { cp0: "", cp1: "", cp2: "" }); this.flash("เปลี่ยนรหัสผ่านแล้ว");
+          } catch (e) { set({ cpErr: Cloud.errText(e) }); }
+        }),
+        hasCurrent: !!(acct && acct.hasPassword)
       };
       // โหมดดูก่อน: กดสิ่งที่ต้องมีบัญชี → "สมัครหรือเข้าสู่ระบบเพื่อบันทึก" · เสร็จแล้วกลับมาทำต่อ
       const needLogin = (what, action) => () => set({ guestSheet: what, guestAction: action || null });
@@ -1244,6 +1499,7 @@ var Component = (function () {
       const pickT = (patch) => set(ext(patch, { timeChosen: true, timeGuess: false, timeFav: false }));
 
       return {
+        isLoading: screen === "loading", isOffline: screen === "offline", retryBoot: () => this.boot(), busy: !!s.busy,
         isSplash: screen === "splash", isOnb1: screen === "onb1", isOnb2: screen === "onb2", isOnb3: screen === "onb3",
         isLogin: screen === "login", isHome: screen === "home", isSearch: screen === "search", isPlan: screen === "plan",
         isMap: screen === "map", isCompare: screen === "compare", isDetail: screen === "detail", isSimulate: screen === "simulate",
@@ -1276,10 +1532,10 @@ var Component = (function () {
         progress: [1, 2, 3, 4].map((n) => ({ bg: n <= ({ signupId: 1, otp: 2, setpw: 3, setup: 4 }[screen] || 1) ? "#2F6BD0" : "#D6E2F3" })),
         stepText: "ขั้นที่ " + ({ signupId: 1, otp: 2, setpw: 3, setup: 4 }[screen] || 1) + " จาก 4",
         toLogin: () => { Store.db.onboarded = true; Store.save(); set(ext({ screen: "login" }, FRESH)); },
-        logout: () => { Store.signOut(); set(ext({ screen: "login", editNick: false }, FRESH)); this.flash("ออกจากระบบแล้ว"); },
+        logout: () => { Cloud.signOut(); Store.signOut(); set(ext({ screen: "login", editNick: false }, FRESH)); this.flash("ออกจากระบบแล้ว"); },
         toPerm: () => set({ screen: "perm", permNext: "login" }),
-        allowNotif: () => { Store.db.permAsked = true; Store.db.perm = "granted"; Store.db.onboarded = true; Store.save(); if (s.permNext === "__resume") resume(); else set({ screen: s.permNext || "login" }); this.flash("เปิดการแจ้งเตือนแล้ว"); },
-        laterNotif: () => { Store.db.permAsked = true; Store.db.perm = "later"; Store.db.onboarded = true; Store.save(); if (s.permNext === "__resume") resume(); else set({ screen: s.permNext || "login" }); },
+        allowNotif: () => { if (acct) acct.notifAsked = true; Store.db.permAsked = true; Store.db.perm = "granted"; Store.db.onboarded = true; Store.save(); if (s.permNext === "__resume") resume(); else set({ screen: s.permNext || "login" }); this.flash("เปิดการแจ้งเตือนแล้ว"); },
+        laterNotif: () => { if (acct) acct.notifAsked = true; Store.db.permAsked = true; Store.db.perm = "later"; Store.db.onboarded = true; Store.save(); if (s.permNext === "__resume") resume(); else set({ screen: s.permNext || "login" }); },
         guestIn: () => { Store.db.session = null; Store.db.guest = true; Store.db.onboarded = true; Store.save(); set(ext({ screen: "home" }, FRESH)); },
         greeting: guest ? "สวัสดี ผู้เยี่ยมชม" : "สวัสดี " + U.displayName,
         userName: U.displayName, userHandle: U.handle,
@@ -1349,6 +1605,7 @@ var Component = (function () {
         destMap: destMap, best: bestD, scored: scored, lotCount: scored.length, pins: pins,
         detail: ext(dl, {
           stBig: dl.st.closed ? dl.st.text : dLevel.icon + " " + dLevel.word + " · " + dayWord + " " + arr,
+          report: Cloud.reportLine(dl.id), hasReport: !!Cloud.reportLine(dl.id),
           hoursToday: PW.hoursText(dl, date),
           priceText: dl.price.text, priceNote: dl.price.note || "",
           dayStatus: dayStatusOf(dl),
@@ -1492,7 +1749,12 @@ var Component = (function () {
     }
   }
   inst._h = render;
+  // เปิดแอป: ตรวจ session ของ Supabase ก่อน (แสดง "กำลังโหลด") แล้วค่อยไปหน้าที่ควรไป
+  if (Cloud.enabled && !inst.props.start) inst.state = { screen: "loading" };
   render();
+  Cloud.onError(function (msg) { inst.flash(msg); });                     // บันทึกไม่สำเร็จ (เน็ตหลุด) → ข้อความ ไม่ค้าง
+  window.addEventListener("online", function () { if (Store.user()) Store.save(); }); // เน็ตกลับมา → ส่งที่ค้างอยู่
+  inst.boot();
   var holder = document.getElementById("holder");
   function fit() {
     var w = window.innerWidth, h = window.innerHeight;
