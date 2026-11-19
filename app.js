@@ -304,7 +304,7 @@ var Component = (function () {
         notif: ["notif", "list"], settings: ["settings", "list"], empty: ["empty", "list"],
         perm: ["perm", "list"], ann: ["ann", "list"], lock: ["lock", "list"], notifSettings: ["notifSettings", "list"], help: ["help", "list"],
         signin: ["signin", "list"], signupId: ["signupId", "list"], forgotId: ["forgotId", "list"],
-        otp: ["otp", "list"], setpw: ["setpw", "list"], setup: ["setup", "list"], terms: ["terms", "list"], changepw: ["changepw", "list"]
+        otp: ["otp", "list"], setpw: ["setpw", "list"], setup: ["setup", "list"], changepw: ["changepw", "list"]
       };
       const sm = startMap[this.props.start] || startMap[Store.startScreen()];
       const screen = s.screen != null ? s.screen : sm[0];
@@ -1060,7 +1060,7 @@ var Component = (function () {
       const sp = D.sponsor;
 
       // ===== 1. เข้าใช้งาน =====
-      // หน้าแรก: เข้าสู่ระบบ / สมัครสมาชิก / LINE · Google · Apple / ดูก่อน / ลืมรหัสผ่าน
+      // หน้าแรก: เข้าสู่ระบบ / สมัครสมาชิก / LINE · Google / ดูก่อน / ลืมรหัสผ่าน
       const FRESH = { authId: "", authErr: null, authExists: false, pw: "", pwErr: null, showPw: false, otp: "", otpErr: null, pw1: "", pw2: "", setErr: null, accept: false };
       // หลังเข้าระบบ: ถ้ายังไม่เคยถามเรื่องแจ้งเตือน → หน้าขออนุญาตก่อน
       // แล้วกลับไปหน้าที่กดค้างไว้ในโหมดดูก่อน และทำสิ่งนั้นต่อ (ถ้ามี) ไม่งั้นไปหน้าแรก
@@ -1083,8 +1083,8 @@ var Component = (function () {
           this.setState({ otpTick: Date.now() }); // นับถอยหลัง "ส่งอีกครั้ง"
         }, 1000);
       };
-      // LINE / Google / Apple (จำลอง): บัญชีใหม่ → ขั้นตั้งค่าเริ่มต้น · เคยเข้าแล้ว → หน้าแรกเลย
-      const SOCIAL = { line: "LINE", google: "Google", apple: "Apple" };
+      // LINE / Google (จำลอง): บัญชีใหม่ → ขั้นตั้งค่าเริ่มต้น · เคยเข้าแล้ว → หน้าแรกเลย
+      const SOCIAL = { line: "LINE", google: "Google" };
       const social = (kind) => {
         const id = kind + ":demo";
         if (Store.account(id)) { Store.signIn(id); return afterSignIn(); }
@@ -1103,7 +1103,7 @@ var Component = (function () {
         goSignup: () => set(ext({ screen: "signupId", setupSocial: false }, FRESH)),
         goForgot: () => set(ext({ screen: "forgotId" }, FRESH, { authId: s.authId || "" })),
         back: () => this.navBack(),
-        line: () => social("line"), google: () => social("google"), apple: () => social("apple"),
+        line: () => social("line"), google: () => social("google"),
         // เข้าสู่ระบบ
         pw: s.pw || "", pwErr: s.pwErr, pwType: pwType, eye: eye, togglePw: () => set({ showPw: !s.showPw }),
         onPw: (e) => set({ pw: e.target.value, pwErr: null }),
@@ -1164,7 +1164,6 @@ var Component = (function () {
         err: s.setErr, accept: !!s.accept, box: s.accept ? "☑" : "☐",
         on1: (e) => set({ pw1: e.target.value, setErr: null }), on2: (e) => set({ pw2: e.target.value, setErr: null }),
         togglePw: () => set({ showPw: !s.showPw }), toggleAccept: () => set({ accept: !s.accept, setErr: null }),
-        terms: () => set({ screen: "terms", termsBack: "setpw" }),
         cta: s.otpMode === "reset" ? "บันทึกรหัสผ่านใหม่" : "ถัดไป",
         submit: () => {
           const a = s.pw1 || "", b = s.pw2 || "";
@@ -1283,9 +1282,8 @@ var Component = (function () {
         leave: this.tog(leaveOn), toggleLeave: isPlus ? () => setPref("leave", !leaveOn) : upsell("แจ้งเตือนออกจากบ้านกี่โมงดี"),
         lockLeave: isPlus ? "" : " 🔒", lockPlus: isPlus ? "" : " 🔒",
         isSignin: screen === "signin", isSignupId: screen === "signupId", isForgotId: screen === "forgotId",
-        isOtp: screen === "otp", isSetpw: screen === "setpw", isSetup: screen === "setup", isTerms: screen === "terms", isChangepw: screen === "changepw",
+        isOtp: screen === "otp", isSetpw: screen === "setpw", isSetup: screen === "setup", isChangepw: screen === "changepw",
         auth: auth, otp: otp, setpw: setpw, setup: setup, profile: profile, changepw: changepw, guestSheet: guestSheet, isGuest: guest, isMember: !guest,
-        termsBack: () => this.navBack(),
         back: () => this.navBack(), // ปุ่ม ← ทุกหน้า
         // แถบความคืบหน้าการสมัคร 4 ขั้น: อีเมล/เบอร์ → OTP → รหัสผ่าน → ตั้งค่า
         progress: [1, 2, 3, 4].map((n) => ({ bg: n <= ({ signupId: 1, otp: 2, setpw: 3, setup: 4 }[screen] || 1) ? "#2F6BD0" : "#D6E2F3" })),
