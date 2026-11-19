@@ -311,13 +311,12 @@ var Component = (function () {
       const dayWord = dayOffset === 0 ? "วันนี้" : dayOffset === 1 ? "พรุ่งนี้" : PW.thDate(date);
       const dayLabel = dayOffset <= 1 ? dayWord + " (" + PW.thDate(date) + ")" : dayWord;
 
-      const PRI = [
-        { k: "money", label: "ประหยัดเงิน", short: "ราคา" },
-        { k: "walk", label: "เดินน้อย", short: "ระยะทาง" },
-        { k: "avail", label: "โอกาสว่างสูง", short: "โอกาสว่าง" },
-        { k: "value", label: "คุ้มค่าที่สุด", short: "ความคุ้มค่า" }
-      ];
-      const priLabel = PRI.find((p) => p.k === pri).label;
+      // การเรียง 3 หมวด (ค่าเริ่มต้นตามโปรไฟล์ · ปุ่มในหน้าเปรียบเทียบเปลี่ยนชั่วคราว)
+      const PRI = [{ k: "money", label: "ถูกสุด", short: "ถูกสุด" }, { k: "walk", label: "เดินน้อยสุด", short: "เดินน้อยสุด" }, { k: "avail", label: "ว่างสุด", short: "ว่างสุด" }];
+      const priK = PRI.some((p) => p.k === pri) ? pri : "money";
+      const priLabel = PRI.find((p) => p.k === priK).label;
+      const profSort = acct && PRI.some((p) => p.k === acct.prefs.sort) ? acct.prefs.sort : "money";
+      const profLabel = PRI.find((p) => p.k === profSort).label;
       const LOTS = D.lots;
       const PLACES = D.places;
       const placeOf = (name) => PLACES.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
@@ -329,27 +328,54 @@ var Component = (function () {
         return n.length >= 3 && PLACES.some((p) => p.name.toLowerCase().includes(n) || n.includes(p.name.toLowerCase()));
       };
 
-      // ----- คำนวณทุกลานสำหรับวัน/เวลาที่เลือก -----
-      // คะแนนแนะนำตามความชอบในโปรไฟล์ (ยิ่งน้อยยิ่งดี)
-      const scoreFor = (l, st, c) => {
-        const cc = c == null ? 999 : c;
-        return st.closed ? 1e9 + l.walk.minutes
-          : pri === "money" ? cc * 100 + l.walk.minutes
-          : pri === "walk" ? l.walk.minutes * 1000 + cc
-          : pri === "avail" ? st.idx * 1000 + st.v + l.walk.minutes * 0.1
-          : cc + l.walk.minutes * 4 + st.idx * 30;
+      // ===== 4.1 การเรียง: ถูกสุด / เดินน้อยสุด / ว่างสุด · ลานที่ปิดอยู่ท้ายรายการเสมอ =====
+      const costKey = (c) => (c == null ? 1e6 : c);
+      const cmpBy = (k) => (a, b) => {
+        if (a.st.closed !== b.st.closed) return a.st.closed ? 1 : -1;
+        if (a.st.closed) return PW.lotNo(a) - PW.lotNo(b);
+        if (k === "money") return (costKey(a.cost) - costKey(b.cost)) || (a.st.idx - b.st.idx) || (a.walk.minutes - b.walk.minutes);
+        if (k === "walk") return (a.walk.minutes - b.walk.minutes) || (a.st.idx - b.st.idx);
+        return (a.st.idx - b.st.idx) || (a.st.v - b.st.v) || (costKey(a.cost) - costKey(b.cost));
       };
-      let scored = LOTS.map((l) => {
-        const c = PW.cost(l, hours);
-        const st = lotStatus(l, date, arrH);
-        return ext(l, { cost: c, st: st, score: scoreFor(l, st, c) });
-      }).sort((a, b) => a.score - b.score);
-      const usable = scored.filter((l) => !l.st.closed);
-      const best = usable[0] || scored[0];
-      const second = usable[1] || best;
-      const cheapest = usable.slice().sort((a, b) => (a.cost - b.cost) || (a.walk.minutes - b.walk.minutes))[0] || best;
-      const nearest = usable.slice().sort((a, b) => a.walk.minutes - b.walk.minutes)[0] || best;
+      // ป้าย "แนะนำ" = อันดับบนสุดที่ไม่ปิดและไม่ "น่าจะเต็ม" (ถ้ามีลานอื่นที่ไม่เต็ม) → ยกขึ้นบนสุดของรายการ
+      const rankList = (items, k) => {
+        const sorted = items.slice().sort(cmpBy(k));
+        const open = sorted.filter((x) => !x.st.closed);
+        const top = open.find((x) => x.st.idx < 2) || open[0] || null;
+        const skipped = top ? open.slice(0, open.indexOf(top)) : [];
+        return { list: top ? [top].concat(sorted.filter((x) => x !== top)) : sorted, top: top, skipped: skipped };
+      };
+      // ===== 4.2 การ์ด "✦ AI เลือกให้": คะแนนรวม = ราคา 1/3 + เวลาเดิน 1/3 + โอกาสว่าง 1/3 (normalize 0–1 · น้อย = ดี)
+      // ไม่เลือกลานที่ปิด และไม่เลือกลานที่น่าจะเต็มถ้ามีลานอื่น · ไม่เปลี่ยนตามปุ่มเรียง
+      const aiScore = (items) => {
+        const open = items.filter((x) => !x.st.closed);
+        const pool = open.some((x) => x.st.idx < 2) ? open.filter((x) => x.st.idx < 2) : open;
+        if (!pool.length) return null;
+        const norm = (vals) => { const mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals); return vals.map((v) => (mx === mn ? 0 : (v - mn) / (mx - mn))); };
+        const Pn = norm(pool.map((x) => costKey(x.cost))), Wn = norm(pool.map((x) => x.walk.minutes)), An = norm(pool.map((x) => x.st.idx * 100 + x.st.v));
+        const ranked = pool.map((x, i) => ({ x: x, p: Pn[i], w: Wn[i], a: An[i], total: (Pn[i] + Wn[i] + An[i]) / 3 }))
+          .sort((a, b) => (a.total - b.total) || (a.x.walk.minutes - b.x.walk.minutes));
+        const r = ranked[0];
+        // เหตุผล 1 ประโยค: เรียงจากเรื่องที่เด่นที่สุดก่อน
+        const bits = [
+          [r.p, r.p === 0 ? (r.x.cost === 0 ? "จอดฟรี" : "ราคาถูกที่สุด") : r.p <= 0.34 ? "ราคาถูกเกือบที่สุด" : r.p <= 0.67 ? "ราคากลาง ๆ" : "ราคาสูงกว่าที่อื่นเล็กน้อย"],
+          [r.w, r.w === 0 ? "เดินใกล้ที่สุด" : r.w <= 0.5 ? "เดินไม่ไกล" : "เดิน " + r.x.walk.minutes + " นาที"],
+          [r.x.st.idx * 0.5 + r.a * 0.01, r.x.st.idx === 0 ? "น่าจะว่าง" : r.x.st.idx === 1 ? "อาจต้องลุ้นที่ว่าง" : "ช่วงนี้น่าจะเต็ม"]
+        ].sort((u, v) => u[0] - v[0]).map((z) => z[1]);
+        return { pick: r.x, reason: bits[0] + " " + bits[1] + " และ" + bits[2] };
+      };
+
+      // ----- คำนวณทุกลานสำหรับวัน/เวลาที่เลือก (หน้าเปรียบเทียบ / แผนที่ / รายละเอียด) -----
+      const baseLots = LOTS.map((l) => ext(l, { cost: PW.cost(l, hours), st: lotStatus(l, date, arrH) }));
+      const R = rankList(baseLots, priK);
+      const AI = aiScore(baseLots);
+      const usable = baseLots.filter((l) => !l.st.closed);
+      const best = AI ? AI.pick : usable[0] || baseLots[0];
       const bestId = best.id;
+      const topId = R.top ? R.top.id : null;
+      const cheapest = usable.slice().sort((a, b) => (costKey(a.cost) - costKey(b.cost)) || (a.walk.minutes - b.walk.minutes))[0] || best;
+      const skipWord = priK === "money" ? "ถูกกว่า" : priK === "walk" ? "ใกล้กว่า" : "ว่างกว่า";
+      const skipNote = R.skipped.length ? R.skipped[0].name + skipWord + " แต่ช่วงนี้น่าจะเต็ม" : "";
 
       // ลิงก์นำทาง Google Maps (ชื่อสถานที่จาก data.js → mapsQuery)
       const mapsUrl = (l) => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(l.mapsQuery) + "&travelmode=driving";
@@ -363,15 +389,11 @@ var Component = (function () {
       };
 
       const walkText = (l) => (l.walk.minutes === 0 ? "อยู่ใน มธ." : "เดิน " + l.walk.minutes + " นาที ถึง มธ.");
-      const decorate = (l) => {
+      const decorate = (l, i) => {
         const L = PW.LEVELS[l.st.idx];
         const col = PW.stColor(l.st.idx);
-        let tag = { t: "", bg: "#FFFFFF", fg: "#344054" };
-        if (!l.st.closed) {
-          if (l.id === bestId) tag = { t: "แนะนำ", bg: "#DDF2EA", fg: "#1B6E52" };
-          else if (l.id === cheapest.id) tag = { t: "คุ้มค่า", bg: "#FDE3EB", fg: "#9E2A4D" };
-          else if (l.id === nearest.id) tag = { t: "ใกล้ที่สุด", bg: "#E3F0FC", fg: "#1F5BB8" };
-        }
+        const isTop = l.id === topId;
+        const tag = isTop ? { t: "แนะนำ", bg: "#DDF2EA", fg: "#1B6E52" } : { t: "", bg: "#FFFFFF", fg: "#344054" };
         const priceSrc = PW.src(l.price);
         // ลานที่ปิด → ชี้ไปลานที่ AI แนะนำ (ให้ตรงกับกล่อง AI) · ลานที่เปิด → ลานสำรองที่ระดับดีที่สุดถัดไป
         const alt = l.st.closed && usable.length ? best
@@ -383,7 +405,8 @@ var Component = (function () {
           hasFallback: !!alt,
           stNote: l.st.note || "", hasStNote: !!l.st.note,
           report: () => set({ report: l.id }),
-          no: PW.lotNo(l), color: col[0], ink: col[1],
+          no: i + 1, color: col[0], ink: col[1],
+          promoNote: isTop ? skipNote : "", hasPromoNote: isTop && !!skipNote,
           costLabel: PW.money(l.cost),
           perHours: l.cost == null ? "" : "/ " + hours + " ชม.",
           priceSim: priceSrc.sim,
@@ -393,53 +416,42 @@ var Component = (function () {
           stText: l.st.closed ? l.st.short : L.icon + " " + L.word + " · " + arr,
           stBg: L.bg, stFg: L.fg,
           hasTag: tag.t !== "", tag: tag.t, tagBg: tag.bg, tagFg: tag.fg,
-          border: l.id === bestId ? "2px solid #3F7FE0" : "1px solid #E4E9F2",
+          border: isTop ? "2px solid #3F7FE0" : "1px solid #E4E9F2",
           priceSrc: priceSrc,
           open: () => set({ screen: "detail", detailId: l.id }),
           mapsUrl: mapsUrl(l),
           nav: () => startNav(l, arr, destLabel, l.cost, l.id === bestId)
         });
       };
-      scored = scored.map(decorate);
+      let scored = R.list.map(decorate);
       const bestD = scored.find((l) => l.id === bestId);
+      // การ์ด AI (หน้าเปรียบเทียบ)
+      const aiCardOf = (d, reason, timeLabel) => d ? {
+        name: d.name, stText: d.st.closed ? d.st.short : PW.LEVELS[d.st.idx].icon + " " + PW.LEVELS[d.st.idx].word + " · " + timeLabel,
+        stBg: PW.LEVELS[d.st.idx].bg, stFg: PW.LEVELS[d.st.idx].fg,
+        price: PW.money(d.cost) + (d.cost == null ? "" : " / " + hours + " ชม."), walk: walkText(d), reason: reason,
+        mapsUrl: mapsUrl(d), nav: d.nav, open: d.open
+      } : null;
+      const aiCard = AI ? aiCardOf(bestD, AI.reason, arr) : null;
       const pins = scored.map((l) => ({
         no: l.no, x: l.map.x - 24, y: l.map.y - 44,
-        bg: PW.LEVELS[l.st.idx].bar, size: l.id === bestId ? 40 : 34, icon: PW.LEVELS[l.st.idx].icon,
+        bg: PW.LEVELS[l.st.idx].bar, size: l.id === topId ? 40 : 34, icon: PW.LEVELS[l.st.idx].icon,
         aria: l.name + " " + l.stText + " " + l.costLabel, open: l.open
       }));
-
-      // ----- เหตุผลที่ AI แนะนำ -----
-      let reason = "";
-      const stWord = (l) => PW.LEVELS[l.st.idx].icon + " " + PW.LEVELS[l.st.idx].word;
-      if (!usable.length) reason = "ทุกลานปิดในช่วง " + arr + " ลองเปลี่ยนเวลา";
-      else if (pri === "money") {
-        const diff = (second.cost || 0) - (best.cost || 0);
-        if (best.cost === 0) reason = best.name + " จอดฟรี (" + stWord(best) + " ช่วง " + arr + ") " + walkText(best);
-        else if (diff > 0) reason = "จอด " + hours + " ชม. ที่ " + best.name + " เสีย ฿" + best.cost + " ถูกกว่า " + second.name + " ฿" + diff + " แลกกับเดิน " + best.walk.minutes + " นาที";
-        else reason = best.name + " ราคาเท่ากับ " + second.name + " (" + PW.money(best.cost) + ") แต่เดินใกล้กว่า";
-      } else if (pri === "walk") {
-        reason = best.name + " " + walkText(best) + " ใกล้ที่สุดในลานที่เปิด" + ((best.cost || 0) > (cheapest.cost || 0) ? " แต่แพงกว่า " + cheapest.name + " ฿" + (best.cost - cheapest.cost) : "");
-      } else if (pri === "avail") {
-        reason = "ช่วง " + arr + " " + best.name + " " + stWord(best) + " มีโอกาสได้ที่จอดสูงที่สุด " + walkText(best);
-      } else {
-        reason = best.name + " สมดุลที่สุดระหว่างราคา (" + PW.money(best.cost) + ") ระยะเดิน (" + best.walk.minutes + " นาที) และโอกาสว่าง (" + stWord(best) + ")";
-      }
-      let tip = "";
-      if (usable.length && best.st.idx === 2) tip = "ช่วง " + arr + " " + best.name + " น่าจะเต็ม ลองไปให้เร็วขึ้น หรือดู “โอกาสที่ว่าง”";
-      else if (pri !== "money" && cheapest.id !== bestId) tip = "ถ้าอยากประหยัด " + cheapest.name + " จะเสียแค่ " + PW.money(cheapest.cost);
 
       // ----- หน้ารายละเอียด -----
       const dl = scored.find((l) => l.id === (s.detailId != null ? s.detailId : bestId)) || bestD;
       let detailNote = "";
-      if (dl.st.closed) detailNote = dl.name + " ใช้ไม่ได้ในช่วง " + arr + " (" + dl.st.text.replace("⛔ ", "") + ") AI แนะนำ " + bestD.name + " แทน";
-      else if (dl.id === bestId) detailNote = reason + (tip ? " " + tip : "");
+      if (!AI) detailNote = "ทุกลานปิดในช่วง " + arr + " ลองเปลี่ยนเวลา";
+      else if (dl.st.closed) detailNote = dl.name + " ใช้ไม่ได้ในช่วง " + arr + " (" + dl.st.text.replace("⛔ ", "") + ") · AI เลือก " + bestD.name + " แทน";
+      else if (dl.id === bestId) detailNote = "AI เลือกลานนี้: " + AI.reason;
       else {
         const parts = [];
         if (dl.cost != null && best.cost != null && dl.cost > best.cost) parts.push("แพงกว่า ฿" + (dl.cost - best.cost));
         if (dl.cost != null && best.cost != null && dl.cost < best.cost) parts.push("ถูกกว่า ฿" + (best.cost - dl.cost));
         if (dl.walk.minutes < best.walk.minutes) parts.push("เดินใกล้กว่า " + (best.walk.minutes - dl.walk.minutes) + " นาที");
         if (dl.walk.minutes > best.walk.minutes) parts.push("เดินไกลกว่า " + (dl.walk.minutes - best.walk.minutes) + " นาที");
-        detailNote = "สำหรับ “" + priLabel + "” AI แนะนำ " + best.name + " มากกว่า " + dl.name + (parts.length ? " (ที่นี่" + parts.join(" และ") + ")" : "");
+        detailNote = "AI เลือก " + best.name + " (" + AI.reason + ")" + (parts.length ? " · ลานนี้" + parts.join(" และ") : "");
       }
       const dLevel = PW.LEVELS[dl.st.idx];
 
@@ -565,7 +577,7 @@ var Component = (function () {
       const notes = {
         n1t: "ที่จอดประจำน่าจะเต็มในช่วงที่คุณมักไป",
         n1d: regular.name + " · วันนี้ช่วง " + PW.hhmm(regPeak.h) + " " + lvTxt(regPeak),
-        n2t: "มีที่จอดราคาคุ้มกว่าใกล้คุณ",
+        n2t: "มีที่จอดราคาถูกกว่าใกล้คุณ",
         n2d: cheapest.name + " · " + PW.money(cheapest.cost) + " / " + hours + " ชม. (เดิน " + cheapest.walk.minutes + " นาที)",
         n3d: "เดือนนี้คุณใช้จ่าย ฿" + total + " (" + hist.change + ")",
         n4t: n3on ? "เปิดใช้งาน AI Personalization แล้ว" : "AI Personalization ปิดอยู่",
@@ -638,7 +650,7 @@ var Component = (function () {
         return r.l.name + " " + PW.LEVELS[r.st.idx].icon + " " + PW.LEVELS[r.st.idx].word + (soon ? " ไปก่อน " + m[1] + ":" + m[2] : "");
       };
       const openAnn = (key) => () => set({ screen: "ann", annDate: key });
-      const aiPickFor = (d, h) => recommendFor(d, h);
+      const aiPickFor = (d, h) => { const r = aiScore(LOTS.map((l) => ext(l, { cost: PW.cost(l, hours), st: lotStatus(l, d, h) }))); return r ? { l: r.pick, st: r.pick.st, reason: r.reason } : null; };
 
       // แถบเตือนบนหน้าแรก (วันนี้–มะรืนนี้ สูงสุด 2 แถบ)
       const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -749,32 +761,39 @@ var Component = (function () {
       const planH = planM / 60;
       const homeDayWord = relWord(homeDay) || PW.thDate(homeDate);
       const homeWhen = homeDayWord + " " + PW.minToStr(planM);
-      // สถานะคิดจากช่วงที่จะไปถึง · ลานที่ปิดในช่วงนั้นไม่แสดง (ดูได้ในหน้าเปรียบเทียบ)
-      const homeAll = LOTS.map((l) => { const c = PW.cost(l, hours); const st = lotStatus(l, homeDate, planH); return { l: l, c: c, st: st, score: scoreFor(l, st, c) }; })
-        .filter((x) => !x.st.closed).sort((a, b) => a.score - b.score);
-      const homeTop = homeAll.slice(0, 3);
+      // สถานะคิดจากช่วงที่จะไปถึง · ลานที่ปิดในช่วงนั้นไม่แสดงในหน้าแรก (ดูได้ในหน้าเปรียบเทียบ)
+      const homeBase = LOTS.map((l) => ext(l, { cost: PW.cost(l, hours), st: lotStatus(l, homeDate, planH) })).filter((x) => !x.st.closed);
+      const homeAI = aiScore(homeBase);
+      const homeNext = rankList(homeBase, profSort).list.filter((x) => !homeAI || x.id !== homeAI.pick.id).slice(0, 2);
       const availKey = (x) => x.st.idx * 1000 + x.st.v;
-      const minCost = Math.min.apply(null, homeAll.map((x) => (x.c == null ? 1e9 : x.c)));
-      const minWalk = Math.min.apply(null, homeAll.map((x) => x.l.walk.minutes));
-      const minAvail = Math.min.apply(null, homeAll.map(availKey));
-      // ป้ายเหตุผล 1 ป้าย: อันดับ 1 = "แนะนำ" · ที่เหลือ = จุดที่เด่นที่สุด (เป็นจริงเมื่อเทียบกับทุกลานที่เปิด)
-      const reasonTag = (x, i) => {
-        if (i === 0) return { t: "แนะนำ", bg: "#DDF2EA", fg: "#1B6E52" };
-        const f = homeTop[0], opts = [];
-        if (x.c != null && x.c === minCost) opts.push({ t: "ถูกสุด", bg: "#FDE3EB", fg: "#9E2A4D", better: f.c == null || x.c < f.c });
-        if (x.l.walk.minutes === minWalk) opts.push({ t: "เดินน้อยสุด", bg: "#E3F0FC", fg: "#1F5BB8", better: x.l.walk.minutes < f.l.walk.minutes });
-        if (availKey(x) === minAvail) opts.push({ t: "น่าจะว่างที่สุด", bg: "#FFF3D1", fg: "#6B4E00", better: availKey(x) < availKey(f) });
-        return opts.find((o) => o.better) || opts[0] || { t: "ทางเลือกสำรอง", bg: "#EEF2F7", fg: "#475467" };
+      const minCost = Math.min.apply(null, homeBase.map((x) => costKey(x.cost)));
+      const minWalk = Math.min.apply(null, homeBase.map((x) => x.walk.minutes));
+      const minAvail = Math.min.apply(null, homeBase.map(availKey));
+      // ป้ายเหตุผล 1 ป้าย ตามเรื่องที่เด่นที่สุด (เป็นจริงเมื่อเทียบกับทุกลานที่เปิด)
+      const reasonTag = (x) => {
+        const opts = [];
+        if (profSort === "walk" && x.walk.minutes === minWalk) opts.push({ t: "เดินน้อยสุด", bg: "#E3F0FC", fg: "#1F5BB8" });
+        if (profSort === "avail" && availKey(x) === minAvail) opts.push({ t: "น่าจะว่างที่สุด", bg: "#FFF3D1", fg: "#6B4E00" });
+        if (costKey(x.cost) === minCost) opts.push({ t: "ถูกสุด", bg: "#FDE3EB", fg: "#9E2A4D" });
+        if (x.walk.minutes === minWalk) opts.push({ t: "เดินน้อยสุด", bg: "#E3F0FC", fg: "#1F5BB8" });
+        if (availKey(x) === minAvail) opts.push({ t: "น่าจะว่างที่สุด", bg: "#FFF3D1", fg: "#6B4E00" });
+        return opts[0] || { t: "ทางเลือกสำรอง", bg: "#EEF2F7", fg: "#475467" };
       };
-      const homeRecs = homeTop.map((x, i) => {
-        const L = PW.LEVELS[x.st.idx], col = PW.stColor(x.st.idx), tg = reasonTag(x, i);
+      const homeOpen = (l) => () => set({ screen: "detail", detailId: l.id, dest: planDest, dayOffset: homeDay, arrH: planH, dayPicker: false });
+      const homeAiCard = homeAI ? (() => {
+        const l = homeAI.pick, L = PW.LEVELS[l.st.idx];
+        return { name: l.name, stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg,
+          price: PW.money(l.cost) + (l.cost == null ? "" : " / " + hours + " ชม."), walk: walkText(l), reason: homeAI.reason,
+          mapsUrl: mapsUrl(l), nav: () => startNav(l, PW.minToStr(planM), planDest, l.cost, true), open: homeOpen(l) };
+      })() : null;
+      const homeRecs = homeNext.map((x, i) => {
+        const L = PW.LEVELS[x.st.idx], col = PW.stColor(x.st.idx), tg = reasonTag(x);
         return {
-          no: i + 1, color: col[0], ink: col[1], name: x.l.name,
+          no: i + 1, color: col[0], ink: col[1], name: x.name,
           stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg,
-          meta: walkText(x.l) + " · " + PW.money(x.c) + (x.c == null ? "" : " / " + hours + " ชม."),
-          tag: tg.t, tagBg: tg.bg, tagFg: tg.fg, border: i === 0 ? "2px solid #3F7FE0" : "1px solid #E4E9F2",
-          mapsUrl: mapsUrl(x.l), nav: () => startNav(x.l, PW.minToStr(planM), planDest, x.c, i === 0),
-          open: () => set({ screen: "detail", detailId: x.l.id, dest: planDest, dayOffset: homeDay, arrH: planH, dayPicker: false })
+          meta: walkText(x) + " · " + PW.money(x.cost) + (x.cost == null ? "" : " / " + hours + " ชม."),
+          tag: tg.t, tagBg: tg.bg, tagFg: tg.fg, border: "1px solid #E4E9F2",
+          mapsUrl: mapsUrl(x), nav: () => startNav(x, PW.minToStr(planM), planDest, x.cost, false), open: homeOpen(x)
         };
       });
       const goHomePlanCompare = () => set({ screen: "compare", dest: planDest, dayOffset: homeDay, arrH: planH, dayPicker: false });
@@ -787,7 +806,8 @@ var Component = (function () {
         open: goHomePlanCompare
       };
       const home = {
-        planLine: planDest + " · " + homeWhen, recs: homeRecs, none: homeRecs.length === 0,
+        planLine: planDest + " · " + homeWhen + " · เรียงแบบ: " + profLabel, recs: homeRecs, none: !homeAI, ai: homeAiCard, hasAi: !!homeAiCard,
+        nextTitle: "ถัดไปตาม “" + profLabel + "”", hasNext: homeRecs.length > 0,
         edit: () => set({ screen: "plan", dest: planDest, q: planDest, dayOffset: homeDay, arrH: planH, dayPicker: false }),
         all: goHomePlanCompare
       };
@@ -1199,7 +1219,7 @@ var Component = (function () {
         // ปุ่มทดสอบ (หน้าตั้งค่า): จำลองว่ากดนำทางไปเมื่อ 10 นาทีก่อน แล้วกลับมาที่แอป
         testReturn: () => {
           const prev = this.readNav();
-          const l = (prev && PW.lotById(prev.lotId)) || (homeTop[0] && homeTop[0].l) || best;
+          const l = (prev && PW.lotById(prev.lotId)) || (homeAI && homeAI.pick) || best;
           this.saveNav({ lotId: l.id, lotName: l.name, startedAt: Date.now() - 10 * 60 * 1000 });
           this.setState({ navAsk: null });
           this.checkReturn();
@@ -1230,15 +1250,16 @@ var Component = (function () {
         showProtoBadge: PW.hasSimulated(),
         dest: dest, destLabel: destLabel, destArea: destArea, arr: arr, hours: hours, priLabel: priLabel, defHours: defHours,
         dayLabel: dayLabel, dayWord: dayWord,
-        summary: dayWord + " " + arr + " | " + hours + " ชม. · " + priLabel,
+        summary: dayWord + " " + arr + " | " + hours + " ชม. · เรียงแบบ " + priLabel,
         dayOpts: dayOpts, showDayPicker: dayPicker, moreDays: moreDays,
         arrOpts: PW.HOURS.map((h) => ext({ t: PW.hhmm(h) }, this.chip(h === arrH), { pick: () => set({ arrH: h }) })),
         dec: () => set({ hours: Math.max(1, hours - 1) }), inc: () => set({ hours: Math.min(6, hours + 1) }),
-        priOpts: PRI.map((p) => ext(p, this.chip(p.k === pri), { pick: () => set({ pri: p.k }) })),
-        sortOpts: PRI.map((p) => ext(p, this.chip(p.k === pri), { pick: () => set({ pri: p.k }) })),
+        // โปรไฟล์: ค่าเริ่มต้นของการเรียง (บันทึกในบัญชี) · หน้าเปรียบเทียบ: เปลี่ยนชั่วคราว
+        priOpts: PRI.map((p) => ext(p, this.chip(p.k === profSort), { pick: () => { if (acct) { acct.prefs.sort = p.k; Store.save(); } set({ pri: null }); } })),
+        sortOpts: PRI.map((p) => ext(p, this.chip(p.k === priK), { pick: () => set({ pri: p.k }) })),
+        aiCard: aiCard, hasAiCard: !!aiCard,
         find: () => set({ screen: known(dest) ? "map" : "empty", planSet: known(dest), homeDay: null }),
         destMap: destMap, best: bestD, scored: scored, lotCount: scored.length, pins: pins,
-        reason: reason, tip: tip, hasTip: tip !== "",
         densityLabel: dm.label, densityShort: dm.shortLabel,
         detail: ext(dl, {
           stBig: dl.st.closed ? dl.st.text : dLevel.icon + " " + dLevel.word + " · " + dayWord + " " + arr,
