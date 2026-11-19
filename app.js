@@ -807,7 +807,7 @@ var Component = (function () {
         open: goHomePlanCompare
       };
       const home = {
-        planLine: planDest + " · " + homeWhen + " · เรียงแบบ: " + profLabel, recs: homeRecs, none: !homeAI, ai: homeAiCard, hasAi: !!homeAiCard,
+        planLine: planDest + " · " + homeWhen + " · เน้น: " + profLabel, recs: homeRecs, none: !homeAI, ai: homeAiCard, hasAi: !!homeAiCard,
         nextTitle: "ถัดไปตาม “" + profLabel + "”", hasNext: homeRecs.length > 0,
         edit: () => set({ screen: "plan", dest: planDest, q: planDest, dayOffset: homeDay, arrH: planH, dayPicker: false }),
         all: goHomePlanCompare
@@ -1254,7 +1254,7 @@ var Component = (function () {
         pickQ: () => pickDest(q.trim()),
         dest: dest, destLabel: destLabel, destArea: destArea, arr: arr, hours: hours, priLabel: priLabel, defHours: defHours,
         dayLabel: dayLabel, dayWord: dayWord,
-        summary: dayWord + " " + arr + " | " + hours + " ชม. · เรียงแบบ " + priLabel,
+        summary: dayWord + " " + arr + " | " + hours + " ชม. · เน้น " + priLabel,
         dayOpts: dayOpts, showDayPicker: dayPicker, moreDays: moreDays,
         // ปุ่มลัดเวลา + เลือกเวลาเอง
         timeQuick: [

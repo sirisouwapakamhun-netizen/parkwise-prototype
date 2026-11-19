@@ -183,7 +183,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
       <span class="disp" style="font-weight: 600; font-size: 18px; color: #1D2939">ที่จอดสำหรับคุณ</span>
       <button type="button" onClick="{{home.all}}" class="btn-text" style="display: flex; align-items: center; gap: 2px">ดูทั้งหมด<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M9 5l7 7-7 7"></path></svg></button>
     </div>
-    <button type="button" onClick="{{home.edit}}" aria-label="เปลี่ยนปลายทาง เวลา หรือการเรียง" style="align-self: flex-start; margin-top: -8px; border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; min-height: 36px; color: #1F5BB8; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; text-align: left"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #2F6BD0; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg><span>{{home.planLine}} · <span style="text-decoration: underline; text-underline-offset: 3px">เปลี่ยน</span></span></button>
+    <button type="button" onClick="{{home.edit}}" aria-label="เปลี่ยนปลายทาง เวลา หรือสิ่งที่เน้น" style="align-self: flex-start; margin-top: -8px; border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; min-height: 36px; color: #1F5BB8; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; text-align: left"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #2F6BD0; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg><span>{{home.planLine}} · <span style="text-decoration: underline; text-underline-offset: 3px">เปลี่ยน</span></span></button>
     <sc-if value="{{home.hasAi}}" hint-placeholder-val="{{ true }}">
     <div style="background: linear-gradient(135deg, #F2F8FF, #F1EEFF); border: 2px solid #7A5AF8; border-radius: 18px; padding: 12px 12px 12px 14px; display: flex; align-items: center; gap: 10px">
     <button type="button" onClick="{{home.ai.open}}" style="border: none; background: transparent; color: #344054; font: inherit; cursor: pointer; text-align: left; padding: 0; display: flex; flex-direction: column; gap: 4px; flex-grow: 1; min-width: 0">
@@ -647,13 +647,13 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     <button type="button" onClick="{{goSettings}}" aria-label="ตั้งค่า" style="border: 1px solid #E4E9F2; background: #FFFFFF; color: #344054; cursor: pointer; width: 44px; height: 44px; border-radius: 999px; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3"></path><path d="M12 18.5v3"></path><path d="M2.5 12h3"></path><path d="M18.5 12h3"></path><path d="M5.3 5.3l2.1 2.1"></path><path d="M16.6 16.6l2.1 2.1"></path><path d="M5.3 18.7l2.1-2.1"></path><path d="M16.6 7.4l2.1-2.1"></path></svg></button>
   </div>
   <div style="background: #FFFFFF; border: 1px solid #E4E9F2; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
-    <div style="font-size: 14px; font-weight: 600; color: #475467">เรียงที่จอดแบบไหน</div>
+    <div style="font-size: 14px; font-weight: 600; color: #475467">อยากได้ที่จอดแบบไหน</div>
     <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
       <sc-for list="{{priOpts}}" as="o" hint-placeholder-count="4">
         <button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 999px; min-height: 44px">{{o.label}}</button>
       </sc-for>
     </div>
-    <span style="font-size: 12px; color: #667085">ใช้เป็นค่าเริ่มต้นในหน้าแรกและหน้าเปรียบเทียบ</span>
+    <span style="font-size: 12px; color: #667085">แอปจะเลือกที่จอดให้ตามนี้ เปลี่ยนได้ทุกเมื่อ</span>
   </div>
   <div style="background: #FFFFFF; border: 1px solid #E4E9F2; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 4px">
     <div style="font-size: 14px; font-weight: 600; color: #475467; padding-bottom: 4px">สถิติการใช้งาน</div>
@@ -677,9 +677,6 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
         <span style="font-size: 14px; font-weight: 600; min-width: 46px; text-align: center">{{defHours}} ชม.</span>
         <button type="button" onClick="{{defInc}}" aria-label="เพิ่มค่าเริ่มต้น" style="border: none; background: #EEF5FD; color: #1D2939; font: inherit; font-size: 18px; cursor: pointer; width: 40px; height: 40px; border-radius: 10px">+</button>
       </div>
-    </div>
-    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; border-top: 1px solid #EEF2F7">
-      <span style="font-size: 14px; color: #1D2939">ข้อมูลรถ</span><span style="font-size: 13px; color: #667085">[รุ่นรถ] · [ทะเบียน]</span>
     </div>
   </div>
   <div style="background: #DDF2EA; border: 1px solid #A9DCC8; border-radius: 16px; padding: 14px; display: flex; gap: 10px; align-items: flex-start"><span style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 999px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #1B6E52; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg></span><div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.6; color: #1B5641"><span style="font-weight: 700">สิ่งที่ AI เรียนรู้จากคุณ</span><span>{{learned}}</span></div></div>
