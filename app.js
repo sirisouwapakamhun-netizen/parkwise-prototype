@@ -229,19 +229,6 @@ function bestTime(lot, date, refH) {
 /* ---------- Component หลัก ---------- */
 var Component = (function () {
   class App extends DCLogic {
-    /* ----- นำทางด้วย Google Maps: จำว่ากำลังเดินทาง (localStorage ห่อ try/catch ทุกครั้ง) ----- */
-    readNav() { try { var v = localStorage.getItem("parkwise.nav"); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-    saveNav(v) { try { localStorage.setItem("parkwise.nav", JSON.stringify(v)); } catch (e) {} }
-    clearNav() { try { localStorage.removeItem("parkwise.nav"); } catch (e) {} }
-    // เรียกเมื่อกลับมาที่แอป: น้อยกว่า 5 นาที ยังไม่ถาม · 5 นาที–3 ชม. ถามสถานะ · เกิน 3 ชม. ลบทิ้ง
-    checkReturn() {
-      var nav = this.readNav();
-      if (!nav || !nav.startedAt) return;
-      var age = Date.now() - nav.startedAt;
-      if (age < 5 * 60 * 1000) return;
-      if (age > 3 * 60 * 60 * 1000) { this.clearNav(); return; }
-      if (!(this.state && this.state.navAsk)) this.setState({ navAsk: { lotId: nav.lotId, lotName: nav.lotName } });
-    }
     flash(msg) {
       this.setState({ toast: msg });
       clearTimeout(this._t);
@@ -382,11 +369,26 @@ var Component = (function () {
       const skipWord = priK === "money" ? "ถูกกว่า" : priK === "walk" ? "ใกล้กว่า" : "ว่างกว่า";
       const skipNote = R.skipped.length ? R.skipped[0].name + skipWord + " แต่ช่วงนี้น่าจะเต็ม" : "";
 
+      // ===== 6.1 รายงานสถานะผ่านแจ้งเตือน (กดนำทาง → แจ้งเตือนจำลอง "ถึงแล้วใช่ไหม?") =====
+      // เวลาส่ง = ตอนกดนำทาง + เวลาเดินทางจากบ้าน + 10 นาที · ตอบได้ในหน้าแจ้งเตือนและล็อกสกรีน
+      const statusList = acct ? (acct.notifs = acct.notifs || []) : (Store.db.guestNotifs = Store.db.guestNotifs || []);
+      const THANKS = "ขอบคุณ ข้อมูลของคุณช่วยให้คนอื่นตัดสินใจได้ดีขึ้น";
+      const statusNotifs = statusList.filter((n) => !n.answered).map((n) => {
+        const d = new Date(n.sendAt);
+        return {
+          title: "ถึง " + n.lotName + " แล้วใช่ไหม?", body: "แตะเพื่อบอกว่าที่จอดเป็นอย่างไร",
+          when: (n.sendAt > Date.now() ? "จะส่งเวลา " : "") + PW.minToStr(d.getHours() * 60 + d.getMinutes()),
+          opts: [["🟢", "ว่าง"], ["🟡", "เกือบเต็ม"], ["🔴", "เต็ม"]].map((o) => ({ icon: o[0], t: o[1], aria: o[1] + " ที่ " + n.lotName,
+            pick: () => { n.answered = o[1]; n.answeredAt = Date.now(); Store.save(); set({ prefTick: Date.now() }); this.flash(THANKS); } }))
+        };
+      });
+
       // ลิงก์นำทาง Google Maps (ชื่อสถานที่จาก data.js → mapsQuery)
       const mapsUrl = (l) => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(l.mapsQuery) + "&travelmode=driving";
       // กด "นำทาง": <a target="_blank"> เปิด Google Maps เอง · ตรงนี้จำการเดินทาง + บันทึกประวัติ
       const startNav = (l, time, place, c, followed) => {
-        this.saveNav({ lotId: l.id, lotName: l.name, startedAt: Date.now() });
+        statusList.unshift({ id: "n" + Date.now(), lotId: l.id, lotName: l.name, sendAt: Date.now() + (travelMin + 10) * 60000, answered: null });
+        Store.save();
         const trip = { d: "วันนี้", time: time, place: place, lotId: l.id, hrs: hours, cost: c || 0, followed: !!followed };
         if (acct) { acct.trips.unshift(trip); Store.save(); } // โหมดดูก่อน: ไม่บันทึกประวัติ
         // วาดหน้าจอใหม่หลังจบคลิก เพื่อไม่ให้ลิงก์ถูกลบออกก่อนเบราว์เซอร์เปิดแท็บใหม่
@@ -898,14 +900,6 @@ var Component = (function () {
         opts: ["ลานปิด", "ราคาผิด", "สถานะผิด", "อื่น ๆ"].map((o) => ({ t: o, pick: () => { set({ report: null }); this.flash("ขอบคุณ! ส่งรายงาน “" + o + "” ของ " + repLot.name + " แล้ว"); } })),
         close: () => set({ report: null })
       } : null;
-      const navAsk = s.navAsk ? {
-        title: "ถึง " + s.navAsk.lotName + " แล้วใช่ไหม?",
-        opts: [["🟢", "ว่าง"], ["🟡", "เกือบเต็ม"], ["🔴", "เต็ม"], ["🚧", "พบปิดถนน"]].map((o) => ({ icon: o[0], t: o[1], pick: () => {
-          this.clearNav(); set({ navAsk: null }); this.flash("ขอบคุณ ข้อมูลของคุณช่วยให้คนอื่นตัดสินใจได้ดีขึ้น");
-        } })),
-        later: () => { this.clearNav(); set({ navAsk: null }); }
-      } : null;
-
       // วันนี้เปิด/ปิด สำหรับหน้ารายละเอียด (ข้อ 28)
       const dayStatusOf = (l) => {
         if (l.access.value !== "public") return { t: "⛔ " + l.access.text, bg: "#EEF2F7", fg: "#475467" };
@@ -1215,19 +1209,14 @@ var Component = (function () {
         greeting: guest ? "สวัสดี ผู้เยี่ยมชม" : "สวัสดี " + U.displayName,
         userName: U.displayName, userHandle: U.handle,
         banners: banners, hasBanners: banners.length > 0, fav: fav,
-        pushes: leavePush ? [leavePush].concat(pushes) : pushes, hasPushes: pushes.length > 0 || !!leavePush, noPushes: pushes.length === 0 && !leavePush,
+        pushes: leavePush ? [leavePush].concat(pushes) : pushes, hasPushes: pushes.length > 0 || !!leavePush, noPushes: pushes.length === 0 && !leavePush && statusNotifs.length === 0,
         helpReport: () => set({ report: dl.id }),
         ann: ann, goLock: () => set({ screen: "lock" }), goNotifSettings: () => set({ screen: "notifSettings" }), goHelp: () => set({ screen: "help" }),
         goAnn: () => set({ screen: "ann" }),
-        sheetReport: sheetReport, navAsk: navAsk, home: home,
-        // ปุ่มทดสอบ (หน้าตั้งค่า): จำลองว่ากดนำทางไปเมื่อ 10 นาทีก่อน แล้วกลับมาที่แอป
-        testReturn: () => {
-          const prev = this.readNav();
-          const l = (prev && PW.lotById(prev.lotId)) || (homeAI && homeAI.pick) || best;
-          this.saveNav({ lotId: l.id, lotName: l.name, startedAt: Date.now() - 10 * 60 * 1000 });
-          this.setState({ navAsk: null });
-          this.checkReturn();
-        },
+        sheetReport: sheetReport, home: home,
+        statusNotifs: statusNotifs, hasStatusNotifs: statusNotifs.length > 0,
+        // หน้ารายละเอียด: รายงานสถานะได้เองทุกเมื่อ
+        detailStatus: [["🟢", "ว่าง"], ["🟡", "เกือบเต็ม"], ["🔴", "เต็ม"], ["🚧", "พบปิดถนน"]].map((o) => ({ icon: o[0], t: o[1], pick: () => this.flash(THANKS) })),
         nb: this.tog(nbOn), toggleNb: () => setPref("nb", !nbOn),
         aa: this.tog(allArea), toggleAa: isPlus ? () => setPref("allArea", !allArea) : upsell("เตือนทุกประกาศในย่านท่าพระจันทร์"),
         mornOpts: ["05:00", "05:30", "06:00", "06:30", "07:00"].map((x) => ext({ t: x }, this.chip(x === mornT),
@@ -1423,10 +1412,6 @@ var Component = (function () {
   }
   inst._h = render;
   render();
-  // กลับมาที่แอป (เปิดหน้าใหม่ / สลับแท็บกลับ / โฟกัสหน้าต่าง) → เช็กว่ากำลังเดินทางอยู่ไหม
-  inst.checkReturn();
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") inst.checkReturn(); });
-  window.addEventListener("focus", function () { inst.checkReturn(); });
   var holder = document.getElementById("holder");
   function fit() {
     var w = window.innerWidth, h = window.innerHeight;
