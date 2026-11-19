@@ -746,7 +746,7 @@ var Component = (function () {
       // ===== หน้าแรก: การ์ดสถานที่โปรด และ "ที่จอดแนะนำ" ใช้ปลายทาง/วัน/เวลาชุดเดียวกัน =====
       // ปลายทาง+เวลา: แผนล่าสุด (กด "ดูผลการค้นหา") ถ้ามี ไม่งั้นใช้สถานที่โปรด · เลยเวลานั้นของวันนี้แล้ว → พรุ่งนี้
       // เวลาไปถึงของสถานที่โปรดในวันนั้น (Plus ตั้งแยกรายวันได้ในตารางรายสัปดาห์)
-      const favTimeOn = (f, d) => (isPlus && f.weekly && f.weekly[d.getDay()]) || f.time;
+      const favTimeOn = (f, d) => (isPlus && f.weekly && f.weekly[d.getDay()]) || f.time || null;
       const planSet = !!s.planSet;
       const planDest = planSet ? destLabel : U.favoritePlace;
       const nowM = new Date().getHours() * 60 + new Date().getMinutes();
@@ -814,68 +814,48 @@ var Component = (function () {
       };
 
 
-      // ===== 3. สถานที่โปรด (ฟรี ไม่จำกัด) =====
-      const DAYNAMES = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
-      const daysText = (ds) => (ds && ds.length === 7 ? "ทุกวัน" : ds && ds.length === 5 && [1, 2, 3, 4, 5].every((x) => ds.indexOf(x) !== -1) ? "จ–ศ"
-        : (ds || []).slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((x) => DAYNAMES[x]).join(" "));
-      const blankFav = (place) => ({ id: null, place: place || "", label: "", days: [1, 2, 3, 4, 5], time: "09:00", regularLot: null, weekly: {} });
-      const openFavEdit = (f, place) => (acct ? set({ screen: "favEdit", fe: f ? JSON.parse(JSON.stringify(f)) : blankFav(place), feQ: f ? f.place : place || "", feErr: null })
+      // ===== 3. สถานที่โปรด (ฟรี ไม่จำกัด): ค้นหา → เลือกสถานที่ → sheet "บันทึกเป็นสถานที่โปรด" =====
+      // เก็บแค่ ชื่อเรียก + เวลาที่ต้องไปถึง (ไม่บังคับ) · ไม่ตั้งเวลา = ใช้ตอนนี้ + 30 นาที
+      const favSheetFor = (f, place) => ({ favSheet: f
+        ? { id: f.id, place: f.place, label: f.label || "", timeOn: !!f.time, time: f.time || "09:00" }
+        : { id: null, place: place, label: "", timeOn: false, time: "09:00" }, confirmDel: false });
+      const openFavSheet = (f, place) => (acct ? set(favSheetFor(f, place))
         : set({ guestSheet: "บันทึกสถานที่โปรด", guestAction: place ? { type: "saveFav", place: place } : null }));
-      const fe = s.fe || blankFav();
-      const setFe = (patch) => set({ fe: ext(fe, patch), feErr: null });
-      const feQn = (s.feQ || "").trim().toLowerCase();
-      const feH = PW.toMin(fe.time) / 60 | 0, feMin = PW.toMin(fe.time) % 60;
-      const timeOpts = (cur, onPick) => ({
-        hours: Array.from({ length: 24 }, (_, h) => ({ v: h, t: (h < 10 ? "0" : "") + h, sel: h === (PW.toMin(cur) / 60 | 0) ? "selected" : null })),
-        mins: [0, 15, 30, 45].map((m) => ({ v: m, t: (m < 10 ? "0" : "") + m, sel: m === PW.toMin(cur) % 60 ? "selected" : null })),
-        onH: (e) => onPick(PW.minToStr(+e.target.value * 60 + PW.toMin(cur) % 60)),
-        onM: (e) => onPick(PW.minToStr((PW.toMin(cur) / 60 | 0) * 60 + +e.target.value))
-      });
-      const favEdit = {
-        isNew: !fe.id, notNew: !!fe.id, title: fe.id ? "แก้ไขสถานที่โปรด" : "เพิ่มสถานที่โปรด",
-        q: s.feQ || "", onQ: (e) => set({ feQ: e.target.value, fe: ext(fe, { place: "" }), feErr: null }),
-        place: fe.place, hasPlace: !!fe.place,
-        suggest: fe.place && feQn === fe.place.toLowerCase() ? [] : PLACES.filter((p) => !feQn || p.name.toLowerCase().includes(feQn)).slice(0, 5)
-          .map((p) => ({ name: p.name, area: p.area, pick: () => set({ fe: ext(fe, { place: p.name, label: fe.label }), feQ: p.name, feErr: null }) })),
-        label: fe.label, onLabel: (e) => setFe({ label: e.target.value }),
-        labelOpts: ["เรียน", "ทำงาน", "บ้าน", "อื่น ๆ"].map((x) => ext({ t: x }, this.chip(fe.label === x), { pick: () => setFe({ label: x }) })),
-        days: [1, 2, 3, 4, 5, 6, 0].map((d) => ext({ t: DAYNAMES[d] }, this.chip(fe.days.indexOf(d) !== -1),
-          { pick: () => setFe({ days: fe.days.indexOf(d) !== -1 ? fe.days.filter((x) => x !== d) : fe.days.concat([d]) }) })),
-        time: timeOpts(fe.time, (v) => setFe({ time: v })),
-        lots: [{ id: "", name: "ไม่ระบุ" }].concat(LOTS.filter((l) => l.access.value === "public").map((l) => ({ id: l.id, name: l.name })))
-          .map((o) => ext(o, { sel: (fe.regularLot || "") === o.id ? "selected" : null })),
-        onLot: (e) => setFe({ regularLot: e.target.value || null }),
-        // ตารางรายสัปดาห์ (Plus): เวลาไปถึงแยกแต่ละวัน
-        weekly: [1, 2, 3, 4, 5, 6, 0].filter((d) => fe.days.indexOf(d) !== -1).map((d) => {
-          const cur = (fe.weekly && fe.weekly[d]) || fe.time;
-          return ext({ day: DAYNAMES[d] }, timeOpts(cur, (v) => setFe({ weekly: ext(fe.weekly || {}, { [d]: v }) })));
-        }),
-        weeklyLock: !isPlus, weeklyOpen: isPlus,
-        weeklyUpsell: upsell("ตั้งตารางรายสัปดาห์"),
-        err: s.feErr,
+      const fs = s.favSheet || null;
+      const setFs = (patch) => set({ favSheet: ext(fs, patch) });
+      const validTime = (v) => /^\d{2}:\d{2}$/.test(v || "");
+      const favSheet = fs ? {
+        title: fs.id ? "แก้ไขสถานที่โปรด" : "บันทึกเป็นสถานที่โปรด", place: fs.place, isEdit: !!fs.id,
+        label: fs.label, onLabel: (e) => setFs({ label: e.target.value }),
+        chips: ["เรียน", "ทำงาน", "อื่น ๆ"].map((x) => ext({ t: x }, this.chip(x === "อื่น ๆ" ? !!fs.label && ["เรียน", "ทำงาน"].indexOf(fs.label) === -1 : fs.label === x), {
+          pick: () => { if (x === "อื่น ๆ") { setFs({ label: "" }); const el = document.getElementById("favLabel"); if (el) el.focus(); } else setFs({ label: x }); } })),
+        time: this.tog(fs.timeOn), timeOn: fs.timeOn, timeValue: fs.time,
+        toggleTime: () => setFs({ timeOn: !fs.timeOn }),
+        onTime: (e) => { if (validTime(e.target.value)) setFs({ time: e.target.value }); },
         save: () => {
           if (!acct) return;
-          if (!fe.place) return set({ feErr: "กรุณาเลือกสถานที่จากรายการค้นหา" });
-          if (!fe.days.length) return set({ feErr: "เลือกวันที่ไปอย่างน้อย 1 วัน" });
-          const item = ext(fe, { id: fe.id || "f" + Date.now(), label: (fe.label || "").trim() || "ที่ไปบ่อย", days: fe.days.slice().sort() });
+          const item = { id: fs.id || "f" + Date.now(), place: fs.place, label: (fs.label || "").trim() || "ที่ไปบ่อย", time: fs.timeOn ? fs.time : null };
           const i = acct.favorites.findIndex((f) => f.id === item.id);
-          if (i === -1) acct.favorites.push(item); else acct.favorites[i] = item;
-          Store.save(); set({ screen: "favList", fe: null, activeFav: item.id, homeDay: null }); this.flash(i === -1 ? "เพิ่มสถานที่โปรดแล้ว" : "บันทึกการแก้ไขแล้ว");
+          if (i === -1) acct.favorites.push(item); else acct.favorites[i] = ext(acct.favorites[i], item);
+          Store.save();
+          set({ favSheet: null, activeFav: item.id, homeDay: null, planSet: false, screen: screen === "search" && s.searchMode === "fav" ? "favList" : screen, searchMode: null });
+          this.flash(i === -1 ? "บันทึก " + item.place + " เป็นสถานที่โปรดแล้ว" : "บันทึกการแก้ไขแล้ว");
         },
         askDelete: () => set({ confirmDel: true }),
-        del: () => { if (acct) { acct.favorites = acct.favorites.filter((f) => f.id !== fe.id); Store.save(); } set({ confirmDel: false, screen: "favList", fe: null, activeFav: null, homeDay: null }); this.flash("ลบสถานที่โปรดแล้ว"); },
-        keep: () => set({ confirmDel: false })
-      };
+        del: () => { if (acct) { acct.favorites = acct.favorites.filter((f) => f.id !== fs.id); Store.save(); } set({ confirmDel: false, favSheet: null, activeFav: null, homeDay: null }); this.flash("ลบสถานที่โปรดแล้ว"); },
+        keep: () => set({ confirmDel: false }),
+        close: () => set({ favSheet: null, confirmDel: false })
+      } : null;
       const favList = favs.map((f) => ({
-        label: f.label, place: f.place, when: daysText(f.days) + " · ถึง " + f.time + (isPlus && f.weekly && Object.keys(f.weekly).length ? " (มีตารางรายสัปดาห์)" : ""),
-        reg: f.regularLot ? "ที่จอดประจำ: " + PW.lotById(f.regularLot).name : "", hasReg: !!f.regularLot,
-        edit: () => openFavEdit(f)
+        label: f.label, place: f.place, when: f.time ? "ต้องไปถึง " + f.time : "ไม่ได้ตั้งเวลา (ใช้ตอนนี้ + 30 นาที)",
+        edit: () => openFavSheet(f)
       }));
       // การ์ดสถานที่โปรดบนหน้าแรก (เลื่อนซ้าย-ขวาได้) · การ์ดที่เลือกใช้คำนวณ "ที่จอดสำหรับคุณ"
       const homeFavs = favs.map((f) => {
         const on = fav0 && f.id === fav0.id;
-        const fd = on ? homeDay : (nowM >= PW.toMin(favTimeOn(f, T0)) ? 1 : 0);
-        const fdate = PW.addDays(T0, fd), fm = PW.toMin(favTimeOn(f, fdate));
+        const t0 = favTimeOn(f, T0);
+        const fd = on ? homeDay : t0 ? (nowM >= PW.toMin(t0) ? 1 : 0) : soonDay;
+        const fdate = PW.addDays(T0, fd), ft = favTimeOn(f, fdate), fm = ft ? PW.toMin(ft) : soonM;
         const rl = PW.lotById(f.regularLot) || nearestLot, rs = lotStatus(rl, fdate, fm / 60), RL = PW.LEVELS[rs.idx];
         return {
           label: f.label, place: f.place, when: (relWord(fd) || PW.thDate(fdate)) + " " + PW.minToStr(fm),
@@ -883,10 +863,23 @@ var Component = (function () {
           reg: (f.regularLot ? "ที่จอดประจำ: " : "ที่จอดใกล้สุด: ") + rl.name, regSt: rs.closed ? rs.short : RL.icon + " " + RL.word, regBg: RL.bg, regFg: RL.fg,
           dayOpts: [0, 1].map((n) => ext({ t: n === 0 ? "วันนี้" : "พรุ่งนี้" }, this.chip(on && homeDay === n), { pick: () => set({ activeFav: f.id, homeDay: n, planSet: false }) })),
           select: () => set({ activeFav: f.id, homeDay: null, planSet: false }),
-          edit: () => openFavEdit(f),
-          open: () => { const d = on ? homeDay : fd; set({ screen: "compare", dest: f.place, dayOffset: d, arrH: PW.toMin(favTimeOn(f, PW.addDays(T0, d))) / 60, dayPicker: false, activeFav: f.id }); }
+          edit: () => openFavSheet(f),
+          open: () => { const d = on ? homeDay : fd; const tt = favTimeOn(f, PW.addDays(T0, d)); set({ screen: "compare", dest: f.place, dayOffset: d, arrH: (tt ? PW.toMin(tt) : soonM) / 60, dayPicker: false, activeFav: f.id }); }
         };
       });
+      // ตารางรายสัปดาห์ (Plus) — ตั้งในหน้า ParkWise Plus
+      const DAYN = [[1, "จ"], [2, "อ"], [3, "พ"], [4, "พฤ"], [5, "ศ"], [6, "ส"], [0, "อา"]];
+      const weekly = favs.map((f) => ({
+        title: f.label + " · " + f.place, base: f.time ? "ถ้าไม่ตั้ง ใช้ " + f.time : "ถ้าไม่ตั้ง ใช้ตอนนี้ + 30 นาที",
+        days: DAYN.map((d) => ({
+          day: d[1], id: "wk-" + f.id + "-" + d[0], value: (f.weekly && f.weekly[d[0]]) || "",
+          on: (e) => {
+            const v = e.target.value; f.weekly = ext(f.weekly || {}, {});
+            if (validTime(v)) f.weekly[d[0]] = v; else delete f.weekly[d[0]];
+            Store.save(); set({ prefTick: Date.now() });
+          }
+        }))
+      }));
 
       // แผ่นล่าง: แจ้งข้อมูลผิด (ข้อ 27) / รายงานสถานะหลังนำทาง (ข้อ 31)
       const repLot = s.report ? PW.lotById(s.report) : null;
@@ -1010,7 +1003,7 @@ var Component = (function () {
         const pd = this._pending; this._pending = null;
         if (!pd) return set(ext({ screen: "home", guestSheet: null }, FRESH));
         set(ext({ screen: pd.screen }, pd.state || {}, FRESH, { guestSheet: null }));
-        if (pd.action && pd.action.type === "saveFav") this.setState({ screen: "favEdit", fe: blankFav(pd.action.place), feQ: pd.action.place, feErr: null });
+        if (pd.action && pd.action.type === "saveFav") this.setState(favSheetFor(null, pd.action.place));
         if (pd.action && pd.action.type === "screen") this.setState(pd.action.state);
       };
       const afterSignIn = () => (Store.db.permAsked ? resume() : set(ext({ screen: "perm", permNext: "__resume" }, FRESH)));
@@ -1197,10 +1190,12 @@ var Component = (function () {
         isHList: htab === "list", isHMonth: htab === "month",
         showNav: ["home", "history", "profile", "notif", "settings"].indexOf(screen) !== -1,
         toOnb1: () => set({ screen: "onb1" }), toOnb2: () => set({ screen: "onb2" }), toOnb3: () => set({ screen: "onb3" }),
-        isFavList: screen === "favList", isFavEdit: screen === "favEdit",
-        favEdit: favEdit, favList: favList, hasFavs: favs.length > 0, noFavs: favs.length === 0, homeFavs: homeFavs, confirmDel: !!s.confirmDel,
+        isFavList: screen === "favList",
+        favSheet: favSheet, favSheetOpen: !!favSheet && !s.confirmDel, favList: favList, hasFavs: favs.length > 0, noFavs: favs.length === 0, homeFavs: homeFavs, confirmDel: !!s.confirmDel,
+        weekly: weekly, hasWeekly: isPlus && favs.length > 0, weeklyNeedsFav: isPlus && favs.length === 0,
+        searchFav: s.searchMode === "fav", searchTitle: s.searchMode === "fav" ? "เลือกสถานที่โปรด" : "ค้นหาสถานที่",
         goFavList: acct ? () => set({ screen: "favList" }) : () => set({ guestSheet: "บันทึกสถานที่โปรด" }),
-        addFav: () => openFavEdit(null),
+        addFav: acct ? () => set({ screen: "search", q: "", searchMode: "fav", favSheet: null }) : () => set({ guestSheet: "บันทึกสถานที่โปรด" }),
         isPlusScreen: screen === "plus", isPay: screen === "pay", isPaySuccess: screen === "paySuccess", isPlusManage: screen === "plusManage",
         plus: plus, upsellSheet: upsellSheet, confirmCancel: !!s.confirmCancel,
         showAds: !isPlus, ad: ad, sponsor: { name: sp.displayName, line: sp.priceText + " · เดิน " + sp.walkMin + " นาที · เปิด " + sp.hoursText, offer: sp.offer },
@@ -1246,7 +1241,7 @@ var Component = (function () {
         soon: () => this.flash("หน้านี้ยังไม่เปิดให้ใช้"),
         locate: () => this.flash("กำลังใช้ตำแหน่งปัจจุบันของคุณ"),
         goHome: () => set({ screen: "home" }),
-        goSearch: () => set({ screen: "search", q: s.q != null ? s.q : "" }),
+        goSearch: () => set({ screen: "search", q: s.q != null ? s.q : "", searchMode: null }),
         goPlan: () => set({ screen: "plan" }), goMap: () => set({ screen: "map" }), goCompare: () => set({ screen: "compare" }),
         goSimulate: () => set({ screen: "simulate" }), goAvail: () => set({ screen: "avail" }),
         goHistory: guest ? needLogin("ดูประวัติการจอด") : () => set({ screen: "history", htab: "list" }),
@@ -1254,7 +1249,7 @@ var Component = (function () {
         goProfile: guest ? needLogin("บันทึกสถานที่โปรดและการตั้งค่า") : () => set({ screen: "profile", editNick: false }), goNotif: () => set({ screen: "notif" }), goSettings: () => set({ screen: "settings" }),
         nearMe: () => set({ screen: "map", dest: D.user.favoritePlace, dayOffset: 0, arrH: nowH }),
         q: q, onQ: (e) => set({ q: e.target.value }),
-        results: results.map((p) => ext(p, { pick: () => pickDest(p.name), saveFav: () => openFavEdit(null, p.name), favAria: "บันทึก " + p.name + " เป็นสถานที่โปรด" })),
+        results: results.map((p) => ext(p, { pick: s.searchMode === "fav" ? () => openFavSheet(null, p.name) : () => pickDest(p.name), saveFav: () => openFavSheet(null, p.name), favAria: "บันทึก " + p.name + " เป็นสถานที่โปรด" })),
         showFree: qn.length > 0 && !PLACES.some((p) => p.name.toLowerCase() === qn),
         pickQ: () => pickDest(q.trim()),
         dest: dest, destLabel: destLabel, destArea: destArea, arr: arr, hours: hours, priLabel: priLabel, defHours: defHours,
@@ -1269,10 +1264,7 @@ var Component = (function () {
         ].map((o) => ext(o, this.chip(!s.customTime && arrM === o.m && (o.d == null || dayOffset === o.d)), { hasSub: !!o.sub,
           pick: () => set(o.d != null ? { arrH: o.m / 60, dayOffset: o.d, dayPicker: false, customTime: false } : { arrH: o.m / 60, customTime: false }) })),
         customChip: this.chip(!!s.customTime), toggleCustom: () => set({ customTime: !s.customTime }), showCustom: !!s.customTime,
-        customH: Array.from({ length: 24 }, (_, h) => ({ v: h, t: (h < 10 ? "0" : "") + h, sel: h === Math.floor(arrM / 60) ? "selected" : null })),
-        customM: [0, 15, 30, 45].map((m) => ({ v: m, t: (m < 10 ? "0" : "") + m, sel: m === arrM % 60 - (arrM % 15) ? "selected" : null })),
-        onCustomH: (e) => set({ arrH: (+e.target.value * 60 + (arrM % 60 - (arrM % 15))) / 60 }),
-        onCustomM: (e) => set({ arrH: (Math.floor(arrM / 60) * 60 + +e.target.value) / 60 }),
+        onCustomTime: (e) => { const v = e.target.value; if (/^\d{2}:\d{2}$/.test(v)) set({ arrH: PW.toMin(v) / 60 }); },
         dec: () => set({ hours: Math.max(1, hours - 1) }), inc: () => set({ hours: Math.min(6, hours + 1) }),
         // โปรไฟล์: ค่าเริ่มต้นของการเรียง (บันทึกในบัญชี) · หน้าเปรียบเทียบ: เปลี่ยนชั่วคราว
         priOpts: PRI.map((p) => ext(p, this.chip(p.k === profSort), { pick: () => { if (acct) { acct.prefs.sort = p.k; Store.save(); } set({ pri: null }); } })),
