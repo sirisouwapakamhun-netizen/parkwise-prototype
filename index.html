@@ -273,11 +273,16 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   </div>
   <div class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 10px">
     <div class="label" style="display: flex; align-items: center; gap: 8px"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #2F6BD0; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>{{dayWord}} · ถึงประมาณกี่โมง</div>
-    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
-      <sc-for list="{{arrOpts}}" as="o" hint-placeholder-count="17">
-        <button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 14px; border-radius: 10px; min-height: 40px; padding: 0">{{o.t}}</button>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{timeQuick}}" as="o" hint-placeholder-count="6">
+        <button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 14px; border-radius: 10px; min-height: 48px; padding: 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25">{{o.t}}<sc-if value="{{o.hasSub}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 500; opacity: 0.8">{{o.sub}}</span></sc-if></button>
       </sc-for>
     </div>
+    <button type="button" onClick="{{toggleCustom}}" aria-pressed="{{customChip.pressed}}" style="border: 1px solid {{customChip.border}}; background: {{customChip.bg}}; color: {{customChip.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 14px; border-radius: 10px; min-height: 44px">เลือกเวลาเอง</button>
+    <sc-if value="{{showCustom}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; align-items: center; gap: 8px"><select aria-label="ชั่วโมงที่ไปถึง" onChange="{{onCustomH}}" class="sel" style="flex-grow: 1"><sc-for list="{{customH}}" as="h" hint-placeholder-count="24"><option value="{{h.v}}" selected="{{h.sel}}">{{h.t}}</option></sc-for></select><span style="font-weight: 700">:</span><select aria-label="นาทีที่ไปถึง" onChange="{{onCustomM}}" class="sel" style="flex-grow: 1"><sc-for list="{{customM}}" as="m" hint-placeholder-count="4"><option value="{{m.v}}" selected="{{m.sel}}">{{m.t}}</option></sc-for></select><span style="font-size: 14px; color: #667085">น.</span></div>
+    </sc-if>
+    <div style="font-size: 13px; color: #475467">ไปถึง {{dayWord}} เวลา <b>{{arr}}</b></div>
   </div>
   <div style="background: #FFFFFF; border: 1px solid #E4E9F2; border-radius: 18px; padding: 10px 10px 10px 14px; display: flex; align-items: center; justify-content: space-between">
     <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #475467"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #2F6BD0; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>จอดนานเท่าไร</div>

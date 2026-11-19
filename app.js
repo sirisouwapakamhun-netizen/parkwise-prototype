@@ -207,6 +207,7 @@ function bestHour(st, refH) {
     .sort(function (a, b) { return (Math.abs(a - refH) - Math.abs(b - refH)) || (a - b); })[0];
 }
 function bestTime(lot, date, refH) {
+  refH = Math.floor(refH); // เวลาที่เลือกเป็นนาทีได้ (เช่น 09:15) → ใช้แถวของชั่วโมงนั้น
   var H = PW.HOURS, st = statusMap(lot, date), cur = st[refH];
   var L = function (h) { return PW.LEVELS[st[h].idx]; };
   if (cur.closed) {
@@ -306,8 +307,12 @@ var Component = (function () {
       const T0 = PW.today();
       const dayOffset = s.dayOffset != null ? s.dayOffset : this.props.dayOffset || 0;
       const date = PW.addDays(T0, dayOffset);
-      const arrH = s.arrH != null ? s.arrH : this.props.arrH != null ? this.props.arrH : (dayOffset === 0 ? PW.nowHour() : 9);
-      const arr = PW.hhmm(arrH);
+      // เวลาที่จะไปถึง (ชั่วโมงแบบมีทศนิยม เช่น 9.25 = 09:15) · 00:00–23:45 ทีละ 15 นาที
+      const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+      const q15 = (m) => Math.min(23 * 60 + 45, Math.floor(m / 15) * 15);
+      const arrH = s.arrH != null ? s.arrH : this.props.arrH != null ? this.props.arrH : (dayOffset === 0 ? q15(nowMin) / 60 : 9);
+      const arrM = Math.round(arrH * 60);
+      const arr = PW.minToStr(arrM);
       const dayWord = dayOffset === 0 ? "วันนี้" : dayOffset === 1 ? "พรุ่งนี้" : PW.thDate(date);
       const dayLabel = dayOffset <= 1 ? dayWord + " (" + PW.thDate(date) + ")" : dayWord;
 
@@ -511,7 +516,7 @@ var Component = (function () {
       };
       const avBars = avStatuses.map((x) => {
         const L = PW.LEVELS[x.st.idx];
-        const on = x.h === arrH;
+        const on = x.h === Math.floor(arrH);
         return {
           t: PW.hhmm(x.h), pct: x.st.closed ? 100 : Math.max(6, x.st.v), bar: L.bar,
           label: x.st.closed ? "⛔ ปิด" : L.icon + " " + L.word, fg: L.fg,
@@ -653,7 +658,6 @@ var Component = (function () {
       const aiPickFor = (d, h) => { const r = aiScore(LOTS.map((l) => ext(l, { cost: PW.cost(l, hours), st: lotStatus(l, d, h) }))); return r ? { l: r.pick, st: r.pick.st, reason: r.reason } : null; };
 
       // แถบเตือนบนหน้าแรก (วันนี้–มะรืนนี้ สูงสุด 2 แถบ)
-      const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
       const banners = groupList.filter((g) => dayDiff(g.date) >= 0 && dayDiff(g.date) <= aheadDays)
         .map((g) => ({ g: g, act: g.items.filter((c) => !c.cancelled && (dayDiff(g.date) > 0 || PW.toMin(c.end) > nowMin)) }))
         .filter((x) => x.act.length).slice(0, 2)
@@ -1252,7 +1256,18 @@ var Component = (function () {
         dayLabel: dayLabel, dayWord: dayWord,
         summary: dayWord + " " + arr + " | " + hours + " ชม. · เรียงแบบ " + priLabel,
         dayOpts: dayOpts, showDayPicker: dayPicker, moreDays: moreDays,
-        arrOpts: PW.HOURS.map((h) => ext({ t: PW.hhmm(h) }, this.chip(h === arrH), { pick: () => set({ arrH: h }) })),
+        // ปุ่มลัดเวลา + เลือกเวลาเอง
+        timeQuick: [
+          { t: "ตอนนี้", sub: PW.minToStr(q15(nowMin)), m: q15(nowMin), d: 0 },
+          { t: "อีก 30 นาที", sub: PW.minToStr(q15(nowMin + 44)), m: q15(nowMin + 44), d: 0 },
+          { t: "08:00", m: 480 }, { t: "09:00", m: 540 }, { t: "13:00", m: 780 }, { t: "17:00", m: 1020 }
+        ].map((o) => ext(o, this.chip(!s.customTime && arrM === o.m && (o.d == null || dayOffset === o.d)), { hasSub: !!o.sub,
+          pick: () => set(o.d != null ? { arrH: o.m / 60, dayOffset: o.d, dayPicker: false, customTime: false } : { arrH: o.m / 60, customTime: false }) })),
+        customChip: this.chip(!!s.customTime), toggleCustom: () => set({ customTime: !s.customTime }), showCustom: !!s.customTime,
+        customH: Array.from({ length: 24 }, (_, h) => ({ v: h, t: (h < 10 ? "0" : "") + h, sel: h === Math.floor(arrM / 60) ? "selected" : null })),
+        customM: [0, 15, 30, 45].map((m) => ({ v: m, t: (m < 10 ? "0" : "") + m, sel: m === arrM % 60 - (arrM % 15) ? "selected" : null })),
+        onCustomH: (e) => set({ arrH: (+e.target.value * 60 + (arrM % 60 - (arrM % 15))) / 60 }),
+        onCustomM: (e) => set({ arrH: (Math.floor(arrM / 60) * 60 + +e.target.value) / 60 }),
         dec: () => set({ hours: Math.max(1, hours - 1) }), inc: () => set({ hours: Math.min(6, hours + 1) }),
         // โปรไฟล์: ค่าเริ่มต้นของการเรียง (บันทึกในบัญชี) · หน้าเปรียบเทียบ: เปลี่ยนชั่วคราว
         priOpts: PRI.map((p) => ext(p, this.chip(p.k === profSort), { pick: () => { if (acct) { acct.prefs.sort = p.k; Store.save(); } set({ pri: null }); } })),
