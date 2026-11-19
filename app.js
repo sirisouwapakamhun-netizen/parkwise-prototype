@@ -116,7 +116,7 @@ function overlaps(a0, a1, b0, b1) { return a0 < b1 && b0 < a1; }
  */
 function lotStatus(lot, date, hour) {
   if (lot.access.value !== "public") {
-    return { idx: PW.CLOSED, closed: true, text: "⛔ " + lot.access.text, short: "⛔ ปิด · เฉพาะบุคลากร", note: "" };
+    return { idx: PW.CLOSED, closed: true, text: "⛔ " + lot.access.text, short: "⛔ ปิด · เฉพาะบุคลากร (ยังไม่ยืนยัน)", note: "" };
   }
   var r = PW.hoursRange(lot, date), m = hour * 60;
   if (!r || m < r[0] || m >= r[1]) {
@@ -146,26 +146,36 @@ function lotStatus(lot, date, hour) {
 }
 
 /* ---------- เวลาที่ควรไป (คำนวณจากความหนาแน่นรายชั่วโมง) ---------- */
+function statusMap(lot, date) {
+  var st = {};
+  PW.HOURS.forEach(function (h) { st[h] = lotStatus(lot, date, h); });
+  return st;
+}
+// ช่วงที่ระดับดีที่สุดของทั้งวัน · ถ้าเท่ากันหลายช่วง เลือกช่วงที่ใกล้เวลาที่ผู้ใช้เลือก (refH) ที่สุด
+function bestHour(st, refH) {
+  var open = PW.HOURS.filter(function (h) { return !st[h].closed; });
+  if (!open.length) return null;
+  var minIdx = Math.min.apply(null, open.map(function (h) { return st[h].idx; }));
+  return open.filter(function (h) { return st[h].idx === minIdx; })
+    .sort(function (a, b) { return (Math.abs(a - refH) - Math.abs(b - refH)) || (a - b); })[0];
+}
 function bestTime(lot, date, refH) {
-  var H = PW.HOURS, st = {};
-  H.forEach(function (h) { st[h] = lotStatus(lot, date, h); });
-  var cur = st[refH];
-  var isGreen = function (h) { return !st[h].closed && st[h].idx === 0; };
+  var H = PW.HOURS, st = statusMap(lot, date), cur = st[refH];
+  var L = function (h) { return PW.LEVELS[st[h].idx]; };
   if (cur.closed) {
     if (cur.closure) return "ปิดถึง " + cur.closure.end + " · หลังเปิดอาจแน่นกว่าปกติ";
     var nxt = H.filter(function (h) { return h > refH && !st[h].closed; })[0];
     return nxt ? "เปิดอีกครั้ง " + PW.hhmm(nxt) : "";
   }
-  if (cur.idx === 0) {
-    var onset = H.filter(function (h) { return h > refH && (st[h].closed || st[h].idx >= 1); })[0];
-    return onset ? "ไปก่อน " + PW.minToStr(onset * 60 - 30) + " น่าจะว่าง · หลัง " + PW.hhmm(onset) + " เริ่มแน่น" : "น่าจะว่างไปจนปิด";
+  var b = bestHour(st, refH);
+  if (st[b].idx >= cur.idx) {
+    // เวลาที่เลือกอยู่ในระดับดีที่สุดของวันแล้ว → บอกว่าดีถึงเมื่อไร
+    var onset = H.filter(function (h) { return h > refH && (st[h].closed || st[h].idx > cur.idx); })[0];
+    if (!onset) return cur.idx === 0 ? "น่าจะว่างไปจนปิด" : "ช่วงนี้" + L(refH).word + " ซึ่งดีที่สุดของวันแล้ว";
+    return "ไปก่อน " + PW.minToStr(onset * 60 - 30) + " " + L(refH).word + " · หลัง " + PW.hhmm(onset) + (st[onset].closed ? " ปิด" : " เริ่มแน่น");
   }
-  var before = H.filter(function (h) { return h < refH && isGreen(h); });
-  var after = H.filter(function (h) { return h > refH && isGreen(h); })[0];
-  var g = before.length ? before[before.length - 1] : null;
-  if (g !== null && (refH - g <= 3 || !after)) return "ไปก่อน " + PW.minToStr((g + 1) * 60 - 30) + " น่าจะว่าง · หลัง " + PW.hhmm(g + 1) + " เริ่มแน่น";
-  if (after) return "ช่วงนี้" + PW.LEVELS[cur.idx].word + " · หลัง " + PW.hhmm(after) + " เริ่มเบาลง";
-  return "แน่นเกือบทั้งวัน ลองดูลานอื่น";
+  if (b < refH) return "ไปก่อน " + PW.minToStr((b + 1) * 60 - 30) + " " + L(b).icon + " " + L(b).word + " · หลัง " + PW.hhmm(b + 1) + " แน่นขึ้น";
+  return "ช่วงนี้" + L(refH).word + " · หลัง " + PW.hhmm(b) + " เบาลงเป็น " + L(b).icon + " " + L(b).word;
 }
 
 /* ---------- Component หลัก ---------- */
@@ -272,7 +282,9 @@ var Component = (function () {
           else if (l.id === nearest.id) tag = { t: "ใกล้ที่สุด", bg: "#E3F0FC", fg: "#1F5BB8" };
         }
         const priceSrc = PW.src(l.price);
-        const alt = usable.filter((x) => x.id !== l.id).sort((a, b) => (a.st.idx - b.st.idx) || (a.walk.minutes - b.walk.minutes))[0];
+        // ลานที่ปิด → ชี้ไปลานที่ AI แนะนำ (ให้ตรงกับกล่อง AI) · ลานที่เปิด → ลานสำรองที่ระดับดีที่สุดถัดไป
+        const alt = l.st.closed && usable.length ? best
+          : usable.filter((x) => x.id !== l.id).sort((a, b) => (a.st.idx - b.st.idx) || (a.walk.minutes - b.walk.minutes))[0];
         const altL = alt ? PW.LEVELS[alt.st.idx] : null;
         return ext(l, {
           bestTime: bestTime(l, date, arrH), hasBestTime: l.access.value === "public",
@@ -378,7 +390,8 @@ var Component = (function () {
       const avStatuses = PW.HOURS.map((h) => ({ h: h, st: lotStatus(avL, date, h) }));
       const avNow = lotStatus(avL, date, arrH);
       const openHours = avStatuses.filter((x) => !x.st.closed);
-      const quietest = openHours.slice().sort((a, b) => a.st.v - b.st.v)[0];
+      const qH = bestHour(statusMap(avL, date), arrH);
+      const quietest = qH == null ? null : avStatuses.find((x) => x.h === qH);
       const peakest = openHours.slice().sort((a, b) => b.st.v - a.st.v)[0];
       const avNowL = PW.LEVELS[avNow.idx];
       const lvTxt = (x) => PW.LEVELS[x.st.idx].icon + " " + PW.LEVELS[x.st.idx].word;
@@ -474,8 +487,9 @@ var Component = (function () {
       // ----- หน้าแรก: สถานะลานรอบ มธ. ตอนนี้ -----
       const nowH = PW.nowHour();
       const nearNow = LOTS.map((l) => ({ l: l, st: lotStatus(l, T0, nowH) }))
-        .sort((a, b) => (a.st.closed - b.st.closed) || (a.st.idx - b.st.idx) || (a.l.walk.minutes - b.l.walk.minutes))
-        .slice(0, 4)
+        // ลานที่เปิด: เรียงตามสถานะแล้วระยะเดิน · ลานที่ปิดอยู่ท้ายรายการ เรียงตามเลขลาน (แสดงครบทุกลาน ไม่ซ่อน)
+        .sort((a, b) => (a.st.closed - b.st.closed) || (a.st.closed ? PW.lotNo(a.l) - PW.lotNo(b.l)
+          : (a.st.idx - b.st.idx) || (a.l.walk.minutes - b.l.walk.minutes)))
         .map((x) => {
           const L = PW.LEVELS[x.st.idx];
           const col = PW.stColor(x.st.idx);
@@ -643,7 +657,8 @@ var Component = (function () {
       };
 
       // สถานที่โปรด / ที่จอดประจำ บนหน้าแรก (แตะครั้งเดียวไปหน้าเปรียบเทียบ)
-      const homeDay = s.homeDay != null ? s.homeDay : 0;
+      const pastUsual = new Date().getHours() * 60 + new Date().getMinutes() >= PW.toMin(U.usualTime);
+      const homeDay = s.homeDay != null ? s.homeDay : (pastUsual ? 1 : 0); // เลยเวลาเรียนแล้ว → ดูพรุ่งนี้
       const favDate = PW.addDays(T0, homeDay);
       const favRec = recommendFor(favDate, usualH);
       const regSt = lotStatus(regular, favDate, usualH);
@@ -673,7 +688,7 @@ var Component = (function () {
 
       // วันนี้เปิด/ปิด สำหรับหน้ารายละเอียด (ข้อ 28)
       const dayStatusOf = (l) => {
-        if (l.access.value !== "public") return { t: "⛔ " + dayWord + "ปิดสำหรับบุคคลทั่วไป", bg: "#EEF2F7", fg: "#475467" };
+        if (l.access.value !== "public") return { t: "⛔ " + l.access.text, bg: "#EEF2F7", fg: "#475467" };
         const r = PW.hoursRange(l, date);
         if (!r) return { t: "⛔ " + dayWord + "ปิด", bg: "#EEF2F7", fg: "#475467" };
         const cl = closuresOn(date).filter((c) => c.closedLots.indexOf(l.id) !== -1);
@@ -703,7 +718,8 @@ var Component = (function () {
         allowNotif: () => { set({ screen: "login", perm: true }); this.flash("เปิดการแจ้งเตือนแล้ว"); },
         laterNotif: () => set({ screen: "login", perm: false }),
         guestIn: () => set({ screen: "home", guest: true }),
-        greeting: guest ? "สวัสดี ผู้เยี่ยมชม" : "สวัสดี คุณ[ชื่อของคุณ]",
+        greeting: guest ? "สวัสดี ผู้เยี่ยมชม" : "สวัสดี " + U.displayName,
+        userName: U.displayName, userHandle: U.handle,
         banners: banners, hasBanners: banners.length > 0, fav: fav,
         pushes: pushes, hasPushes: pushes.length > 0, noPushes: pushes.length === 0,
         helpReport: () => set({ report: dl.id }),

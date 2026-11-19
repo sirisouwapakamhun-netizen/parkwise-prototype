@@ -29,8 +29,6 @@
       url: "https://insurverse.co.th/lifestyle/sanam-luang-parking-guide/" },
     carro_parking: { source: "real", sourceName: "Carro", published: "2022-08-08", checked: CHECKED,
       url: "https://th.carro.co/blog/parking-sanam-luang/" },
-    wiki_tu: { source: "real", sourceName: "วิกิพีเดีย: มหาวิทยาลัยธรรมศาสตร์", published: null, checked: CHECKED,
-      url: "https://th.wikipedia.org/wiki/%E0%B8%A1%E0%B8%AB%E0%B8%B2%E0%B8%A7%E0%B8%B4%E0%B8%97%E0%B8%A2%E0%B8%B2%E0%B8%A5%E0%B8%B1%E0%B8%A2%E0%B8%98%E0%B8%A3%E0%B8%A3%E0%B8%A1%E0%B8%A8%E0%B8%B2%E0%B8%AA%E0%B8%95%E0%B8%A3%E0%B9%8C" },
     wiki_phranakhon: { source: "real", sourceName: "วิกิพีเดีย: เขตพระนคร", published: null, checked: CHECKED,
       url: "https://th.wikipedia.org/wiki/%E0%B9%80%E0%B8%82%E0%B8%95%E0%B8%9E%E0%B8%A3%E0%B8%B0%E0%B8%99%E0%B8%84%E0%B8%A3" },
     thairath_close_1031: { source: "real", sourceName: "ไทยรัฐออนไลน์ (อ้างประกาศ บช.น.)", published: "2026-10-30", checked: CHECKED,
@@ -130,12 +128,13 @@
       id: "tu", name: "ที่จอดใน มธ. ท่าพระจันทร์", short: "มธ.", kind: "ใต้ดินฝั่งประตูท่าพระจันทร์ / รอบสนามฟุตบอล",
       map: { x: 74, y: 86, ...SIM, note: "ตำแหน่งบนแผนที่จำลอง" },
       walk: { minutes: 0, meters: 0, ...SIM, note: "อยู่ในมหาวิทยาลัย" },
-      hours: { weekday: null, weekend: null, text: "เฉพาะบุคลากร (เวลาปกติ)", ...REAL.wiki_tu },
-      access: { value: "restricted", text: "นักศึกษาและบุคคลภายนอกจอดไม่ได้ในเวลาปกติ", ...REAL.wiki_tu,
-        note: "วิกิพีเดีย: นอกจากบุคลากรแล้ว ในเวลาปกติไม่อนุญาตรถส่วนตัวของนักศึกษาหรือบุคคลภายนอก ยกเว้นวันที่มหาวิทยาลัยอนุญาต · ไม่พบประกาศทางการของ มธ. ในการค้น" },
+      // ไม่พบแหล่งทางการของ มธ. → simulated ทั้งหมด (ที่พบมีแค่วิกิพีเดีย ซึ่งไม่ใช่ประกาศทางการ)
+      hours: { weekday: null, weekend: null, text: "เฉพาะบุคลากร (ยังไม่ยืนยัน)", ...SIM, note: "ไม่พบเวลาเปิดจากแหล่งทางการ" },
+      access: { value: "restricted", text: "ข้อมูลยังไม่ยืนยัน · เท่าที่พบ จอดได้เฉพาะบุคลากร", ...SIM,
+        note: "เท่าที่พบมีแค่วิกิพีเดีย (หน้า มหาวิทยาลัยธรรมศาสตร์ หัวข้อการเดินทาง) ระบุว่านอกจากบุคลากร ไม่อนุญาตรถของนักศึกษา/บุคคลภายนอกในเวลาปกติ · ค้นเว็บ มธ. แล้วไม่พบประกาศทางการ จึงยังไม่ยืนยัน" },
       price: { value: null, text: "ไม่ทราบ", ...SIM, note: "ค้นเว็บ มธ. และเว็บรวมที่จอด (thailand-parking.com เข้าไม่ได้ 503) ไม่พบอัตราค่าจอด" },
       payment: { text: "ไม่ทราบ", ...SIM, note: "ไม่พบข้อมูล" },
-      overnight: { value: false, text: "ไม่ได้ (บุคคลภายนอก)", ...REAL.wiki_tu },
+      overnight: { value: false, text: "ไม่ได้ (ยังไม่ยืนยัน)", ...SIM, note: "อนุมานจากข้อมูลที่ยังไม่ยืนยันข้างต้น" },
       notes: ["ถ้ามหาวิทยาลัยประกาศเปิดให้จอดในวันพิเศษ ผู้ใช้กด “แจ้งข้อมูลผิด” เพื่ออัปเดตได้"]
     }
   ];
@@ -297,10 +296,11 @@
   ];
 
   /* ---------- ผู้ใช้ตัวอย่าง (simulated) ----------
-   * favoritePlace = สถานที่โปรด · regularLot = ที่จอดประจำ · usualTime = เวลาที่ไปประจำ (เช่น เข้าเรียน)
+   * displayName/handle = ชื่อผู้ใช้ตัวอย่าง · favoritePlace = สถานที่โปรด · regularLot = ที่จอดประจำ · usualTime = เวลาที่ไปประจำ (เช่น เข้าเรียน)
    * ใช้ตัดสินว่าประกาศไหน "กระทบคุณ" (ส่งแจ้งเตือนเฉพาะคนที่ได้รับผลกระทบ)
    */
-  var user = { favoritePlace: "มธ. ท่าพระจันทร์", favoriteLabel: "เรียน", usualTime: "09:00", regularLot: "wat-mahathat", ...SIM };
+  var user = { displayName: "น้องพาร์ค", handle: "@parkwise_demo",
+    favoritePlace: "มธ. ท่าพระจันทร์", favoriteLabel: "เรียน", usualTime: "09:00", regularLot: "wat-mahathat", ...SIM };
 
   /* ---------- ประวัติการจอดตัวอย่าง (simulated ทั้งหมด) ----------
    * d = วันที่ · time = เวลา · place = ปลายทาง · lotId = ลาน · hrs = ชั่วโมง · cost = ค่าจอด (คำนวณตามราคาด้านบน)
