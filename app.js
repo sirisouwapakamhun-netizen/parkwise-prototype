@@ -337,6 +337,7 @@ var Component = (function () {
           [r.w, r.w === 0 ? "เดินใกล้ที่สุด" : r.w <= 0.5 ? "เดินไม่ไกล" : "เดิน " + r.x.walk.minutes + " นาที"],
           [r.x.st.idx * 0.5 + r.a * 0.01, r.x.st.idx === 0 ? "น่าจะว่าง" : r.x.st.idx === 1 ? "อาจต้องลุ้นที่ว่าง" : "ช่วงนี้น่าจะเต็ม"]
         ].sort((u, v) => u[0] - v[0]).map((z) => z[1]);
+        if (pool.length === 1) return { pick: r.x, reason: (open.length === 1 ? "ลานเดียวที่เปิดช่วงนี้ · " : "ลานเดียวที่ไม่เต็มช่วงนี้ · ") + bits[bits.length - 1] }; // ไม่มีลานให้เทียบ
         return { pick: r.x, reason: bits[0] + " " + bits[1] + " และ" + bits[2] };
       };
 
@@ -956,7 +957,7 @@ var Component = (function () {
           const L = PW.LEVELS[pick.st.idx];
           leavePush = {
             kind: "ออกจากบ้านกี่โมงดี (Plus)", when: (relWord(dd2) || PW.thDate(ld)) + " " + PW.minToStr(Math.max(0, leaveM - 10)),
-            title: "ออก " + PW.minToStr(Math.max(0, leaveM)) + " จะได้จอด " + pick.l.name + " " + L.icon + " ทัน" + fav0.label + " " + fav0.time,
+            title: "ออก " + PW.minToStr(Math.max(0, leaveM)) + " จะได้จอด " + pick.l.name + " " + L.icon + " ทัน" + (fav0.label && fav0.label !== "ที่ไปบ่อย" ? fav0.label + " " : "เวลา ") + PW.minToStr(fm),
             body: "เดินทางจากบ้าน " + travelMin + " นาที + เดินจากลาน " + pick.l.walk.minutes + " นาที · " + fav0.place,
             bg: "#E3F0FC", border: "#B9DDF7", dot: "#2F6BD0", open: () => set({ screen: "compare", dest: fav0.place, dayOffset: dd2, arrH: fm / 60, dayPicker: false })
           };
