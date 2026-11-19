@@ -125,6 +125,31 @@ create trigger status_report_guard
   for each row execute function public.status_report_guard();
 
 -- ---------------------------------------------------------------------
+-- 6b) หน้าสมัคร: อีเมลนี้มีบัญชีที่ใช้งานได้แล้วหรือยัง ("มีบัญชีนี้แล้ว เข้าสู่ระบบ?")
+--     นับเฉพาะบัญชีที่ยืนยันอีเมลแล้ว และตั้งรหัสผ่านแล้วหรือเข้าด้วย Google
+--     (สมัครค้างไว้ก่อนตั้งรหัสผ่าน = ยังไม่นับ จะสมัครต่อได้) · ตอบแค่ true/false
+-- ---------------------------------------------------------------------
+create or replace function public.email_registered(p_email text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from auth.users u
+    where lower(u.email) = lower(trim(p_email))
+      and u.email_confirmed_at is not null
+      and (
+        coalesce(u.encrypted_password, '') <> ''
+        or exists (select 1 from auth.identities i where i.user_id = u.id and i.provider <> 'email')
+      )
+  );
+$$;
+revoke all on function public.email_registered(text) from public;
+grant execute on function public.email_registered(text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
 -- 7) Row Level Security
 -- ---------------------------------------------------------------------
 alter table public.profiles        enable row level security;
