@@ -73,30 +73,13 @@ var PW = (function () {
     return p.firstBaht + (hrs - p.firstHours) * p.perHourAfter;
   }
   function money(v) { return v === null ? "ไม่ทราบราคา" : v === 0 ? "ฟรี" : "฿" + v; }
-
-  // ป้ายที่มาข้อมูล: real → "ที่มา: … · ตรวจเมื่อ …" (กดเปิดลิงก์ได้) · simulated → "ค่าประมาณ"
-  function src(v) {
-    if (!v) return { real: false, sim: true, text: "", url: "" };
-    if (v.source === "real") return { real: true, sim: false, text: "ที่มา: " + v.sourceName + " · ตรวจเมื่อ " + thYmd(v.checked), url: v.url };
-    return { real: false, sim: true, text: "ค่าประมาณ", url: "" };
-  }
-
-  // มีข้อมูล simulated เหลืออยู่ไหม (ใช้โชว์ป้าย Prototype บนหน้าแรก)
-  function hasSimulated() {
-    var found = false;
-    (function walk(o) {
-      if (found || !o || typeof o !== "object") return;
-      if (o.source === "simulated") { found = true; return; }
-      for (var k in o) walk(o[k]);
-    })(D);
-    return found;
-  }
+  // ที่มาของข้อมูล (real/simulated) เก็บไว้ใน data.js และ DATA_SOURCES.md เท่านั้น ไม่แสดงในแอป
 
   return {
     D: D, HOURS: HOURS, LEVELS: LEVELS, CLOSED: CLOSED, levelOf: levelOf, hhmm: hhmm, toMin: toMin, minToStr: minToStr,
     today: today, addDays: addDays, ymd: ymd, thDate: thDate, thYmd: thYmd, isWeekend: isWeekend, nowHour: nowHour,
     lotById: lotById, lotNo: lotNo, stColor: stColor, hoursRange: hoursRange, hoursText: hoursText,
-    densityAt: densityAt, cost: cost, money: money, src: src, hasSimulated: hasSimulated
+    densityAt: densityAt, cost: cost, money: money
   };
 })();
 
@@ -401,7 +384,6 @@ var Component = (function () {
         const col = PW.stColor(l.st.idx);
         const isTop = l.id === topId;
         const tag = isTop ? { t: "แนะนำ", bg: "#DDF2EA", fg: "#1B6E52" } : { t: "", bg: "#FFFFFF", fg: "#344054" };
-        const priceSrc = PW.src(l.price);
         // ลานที่ปิด → ชี้ไปลานที่ AI แนะนำ (ให้ตรงกับกล่อง AI) · ลานที่เปิด → ลานสำรองที่ระดับดีที่สุดถัดไป
         const alt = l.st.closed && usable.length ? best
           : usable.filter((x) => x.id !== l.id).sort((a, b) => (a.st.idx - b.st.idx) || (a.walk.minutes - b.walk.minutes))[0];
@@ -416,7 +398,6 @@ var Component = (function () {
           promoNote: isTop ? skipNote : "", hasPromoNote: isTop && !!skipNote,
           costLabel: PW.money(l.cost),
           perHours: l.cost == null ? "" : "/ " + hours + " ชม.",
-          priceSim: priceSrc.sim,
           walkLabel: walkText(l),
           sub2: PW.money(l.cost) + (l.cost == null ? "" : " / " + hours + " ชม.") + " · " + walkText(l),
           meta: walkText(l) + " · " + l.walk.meters + " ม.",
@@ -424,7 +405,6 @@ var Component = (function () {
           stBg: L.bg, stFg: L.fg,
           hasTag: tag.t !== "", tag: tag.t, tagBg: tag.bg, tagFg: tag.fg,
           border: isTop ? "2px solid #3F7FE0" : "1px solid #E4E9F2",
-          priceSrc: priceSrc,
           open: () => set({ screen: "detail", detailId: l.id }),
           mapsUrl: mapsUrl(l),
           nav: () => startNav(l, arr, destLabel, l.cost, l.id === bestId)
@@ -728,8 +708,7 @@ var Component = (function () {
           area: c.area, roads: c.roads.length ? c.roads.join(" · ") : "ไม่ได้ระบุ",
           closed: c.closedLots.length ? c.closedLots.map(lotPlace).join(", ") : "ไม่มี",
           busier: c.busierLots.length ? c.busierLots.map(lotPlace).join(", ") : "ไม่มี",
-          impactNote: c.impact && c.impact.source === "simulated" ? "ลานที่ปิด/แน่นขึ้น: ทีมอนุมานจากถนนที่ปิด (ค่าประมาณ)" : "",
-          real: c.source === "real", notReal: c.source !== "real", srcText: c.source === "real" ? PW.src(c).text : "", url: c.url || "",
+          real: c.source === "real", notReal: c.source !== "real",
           note: c.note || "", hasNote: !!c.note && c.source === "real"
         })),
         hasRec: !!annRec,
@@ -1170,7 +1149,6 @@ var Component = (function () {
       const qn = q.trim().toLowerCase();
       const results = PLACES.filter((p) => !qn || p.name.toLowerCase().includes(qn)).slice(0, 6);
       const pickDest = (name) => set({ dest: name, q: name, screen: "plan" });
-      const dm = D.densityMeta;
 
       return {
         isSplash: screen === "splash", isOnb1: screen === "onb1", isOnb2: screen === "onb2", isOnb3: screen === "onb3",
@@ -1224,7 +1202,7 @@ var Component = (function () {
         mornT: mornT,
         lockTime: PW.minToStr(new Date().getHours() * 60 + new Date().getMinutes()),
         lockDate: PW.thDate(T0),
-        help: { hotline: D.help.trafficHotline.number, hotlineText: D.help.trafficHotline.text, hotlineSrc: PW.src(D.help.trafficHotline) },
+        help: { hotline: D.help.trafficHotline.number, hotlineText: D.help.trafficHotline.text },
         detailReport: () => set({ report: dl.id }),
         soon: () => this.flash("หน้านี้ยังไม่เปิดให้ใช้"),
         locate: () => this.flash("กำลังใช้ตำแหน่งปัจจุบันของคุณ"),
@@ -1240,7 +1218,6 @@ var Component = (function () {
         results: results.map((p) => ext(p, { pick: () => pickDest(p.name), saveFav: () => openFavEdit(null, p.name), favAria: "บันทึก " + p.name + " เป็นสถานที่โปรด" })),
         showFree: qn.length > 0 && !PLACES.some((p) => p.name.toLowerCase() === qn),
         pickQ: () => pickDest(q.trim()),
-        showProtoBadge: PW.hasSimulated(),
         dest: dest, destLabel: destLabel, destArea: destArea, arr: arr, hours: hours, priLabel: priLabel, defHours: defHours,
         dayLabel: dayLabel, dayWord: dayWord,
         summary: dayWord + " " + arr + " | " + hours + " ชม. · เรียงแบบ " + priLabel,
@@ -1264,21 +1241,18 @@ var Component = (function () {
         aiCard: aiCard, hasAiCard: !!aiCard,
         find: () => set({ screen: known(dest) ? "map" : "empty", planSet: known(dest), homeDay: null }),
         destMap: destMap, best: bestD, scored: scored, lotCount: scored.length, pins: pins,
-        densityLabel: dm.label, densityShort: dm.shortLabel,
         detail: ext(dl, {
           stBig: dl.st.closed ? dl.st.text : dLevel.icon + " " + dLevel.word + " · " + dayWord + " " + arr,
           hoursToday: PW.hoursText(dl, date),
-          hoursSrc: PW.src(dl.hours), accessSrc: PW.src(dl.access), walkSrc: PW.src(dl.walk),
           priceText: dl.price.text, priceNote: dl.price.note || "",
           dayStatus: dayStatusOf(dl),
-          overnightText: dl.overnight.text, overnightSrc: PW.src(dl.overnight),
-          paymentText: dl.payment.text, paymentSrc: PW.src(dl.payment),
+          overnightText: dl.overnight.text, paymentText: dl.payment.text,
           hasNotes: dl.notes.length > 0,
           sim: () => set({ screen: "simulate", simLot: dl.id }),
           avail: () => set({ screen: "avail", avLot: dl.id }),
         }),
         detailNote: detailNote,
-        simLot: ext(simL, { color: simCol[0], ink: simCol[1], no: PW.lotNo(simL), priceSrc: PW.src(simL.price) }),
+        simLot: ext(simL, { color: simCol[0], ink: simCol[1], no: PW.lotNo(simL) }),
         simLots: PRICED.map((l) => ext({ name: l.short }, this.chip(l.id === simId), { pick: () => set({ simLot: l.id }) })),
         simHead: PRICED.map((l) => ({ name: l.short })),
         simCols: "repeat(" + (PRICED.length + 1) + ", minmax(0, 1fr))",
