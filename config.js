@@ -1,5 +1,6 @@
-// ค่าตั้งค่าที่ไม่ใช่ความลับ (เปิดเผยได้) · ความลับทั้งหมดอยู่ใน Vercel → Environment Variables เท่านั้น
+// ค่าตั้งค่าที่ไม่ใช่ความลับ (เปิดเผยได้) · service_role key และ client secret ห้ามอยู่ในไฟล์นี้หรือใน repo
 window.PW_CONFIG = {
-  // Google OAuth Client ID (Web application) — https://console.cloud.google.com/apis/credentials
-  googleClientId: "583689467856-5jf9llmrl2l0vjr22r48onj9crfbp527.apps.googleusercontent.com"
+  // Supabase → Project Settings → API (เติมในขั้นที่ 3)
+  supabaseUrl: "",
+  supabaseAnonKey: ""
 };

@@ -86,7 +86,7 @@ var PW = (function () {
 /* ---------- บัญชีผู้ใช้และการตั้งค่า ----------
  * ไม่มีระบบหลังบ้าน: เก็บใน localStorage และห่อ try/catch ทุกครั้ง
  *   "parkwise.v2"               = สถานะแอป (บัญชีที่เข้าระบบอยู่ · โหมดดูก่อน · ผ่าน onboarding/ขอสิทธิ์แจ้งเตือนแล้ว)
- *   "parkwise.account:<อีเมล/เบอร์>" = ข้อมูลของแต่ละบัญชี (แยกคีย์ต่อบัญชี)
+ *   "parkwise.account:<อีเมล>" = ข้อมูลของแต่ละบัญชี (แยกคีย์ต่อบัญชี)
  * บัญชีใหม่เริ่มจากศูนย์ · ข้อมูลตัวอย่างอยู่ในบัญชีเดโมเท่านั้น
  */
 var Store = (function () {
@@ -103,34 +103,13 @@ var Store = (function () {
   function save() { write(KEY, db); Object.keys(cache).forEach(function (id) { if (cache[id]) write(AKEY + id, cache[id]); }); }
   // แฮชอย่างง่าย เพื่อไม่เก็บรหัสผ่านเป็นข้อความตรง ๆ (เดโมเท่านั้น ไม่ใช่ความปลอดภัยระดับจริง)
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return "h" + h.toString(16); }
-  // แยกเองว่าเป็นอีเมลหรือเบอร์ แล้วตรวจรูปแบบ → { id, kind } หรือ { err }
+  // ตรวจรูปแบบอีเมล → { id, kind } หรือ { err }
   function parseId(raw) {
     var v = (raw || "").trim();
-    if (!v) return { err: "กรุณากรอกอีเมลหรือเบอร์โทรศัพท์" };
-    if (v.indexOf("@") !== -1) {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? { id: v.toLowerCase(), kind: "email" } : { err: "รูปแบบอีเมลไม่ถูกต้อง เช่น name@example.com" };
-    }
-    var d = v.replace(/[\s-]/g, "");
-    if (/^\+66\d{9}$/.test(d)) d = "0" + d.slice(3);
-    if (/^0[689]\d{8}$/.test(d)) return { id: d, kind: "phone" };
-    if (/^[\d+]+$/.test(d)) return { err: "เบอร์มือถือต้องมี 10 หลัก ขึ้นต้นด้วย 06 08 หรือ 09" };
-    return { err: "กรุณากรอกอีเมลหรือเบอร์โทรศัพท์ให้ถูกต้อง" };
+    if (!v) return { err: "กรุณากรอกอีเมล" };
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? { id: v.toLowerCase(), kind: "email" } : { err: "รูปแบบอีเมลไม่ถูกต้อง เช่น name@example.com" };
   }
-  function display(id) {
-    if (/^line:/.test(id)) return "บัญชี LINE"; // LINE ไม่ได้ส่งอีเมลมา → ใช้ userId เป็นตัวระบุ (ไม่แสดงบนจอ)
-    return /^\d{10}$/.test(id) ? id.slice(0, 3) + "-" + id.slice(3, 6) + "-" + id.slice(6) : id;
-  }
-  // บัญชีที่เคยผูกกับ Google/LINE (sub = รหัสผู้ใช้ของผู้ให้บริการ)
-  function findLinked(provider, sub) {
-    if (!sub) return null;
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (k && k.indexOf(AKEY) === 0) { var a = account(k.slice(AKEY.length)); if (a && a.links && a.links[provider] === sub) return a.id; }
-      }
-    } catch (e) {}
-    return null;
-  }
+  function display(id) { return id; }
   // บัญชีใหม่: ไม่มีสถานที่โปรด ประวัติ ค่าใช้จ่าย หรือรายงานสถานะ
   function newAccount(id, kind, extra) {
     var a = Object.assign({
@@ -154,7 +133,7 @@ var Store = (function () {
   return {
     db: db, save: save, hash: hash, parseId: parseId, display: display, newAccount: newAccount, account: account,
     OTP_TEST: "123456", // รหัส OTP ทดสอบ (ระบุใน README เท่านั้น ไม่แสดงบนจอ)
-    DEMO_ID: DEMO_ID, deleteAccount: deleteAccount, findLinked: findLinked,
+    DEMO_ID: DEMO_ID, deleteAccount: deleteAccount,
     user: function () { return db.session ? account(db.session) : null; },
     signIn: function (id) { db.session = id; db.guest = false; save(); },
     signOut: function () { db.session = null; db.guest = false; save(); },
@@ -243,91 +222,6 @@ function bestTime(lot, date, refH) {
   if (b < refH) return "ไปก่อน " + PW.minToStr((b + 1) * 60 - 30) + " " + L(b).icon + " " + L(b).word + " · หลัง " + PW.hhmm(b + 1) + " แน่นขึ้น";
   return "ช่วงนี้" + L(refH).word + " · หลัง " + PW.hhmm(b) + " เบาลงเป็น " + L(b).icon + " " + L(b).word;
 }
-
-/* ---------- 2. เข้าสู่ระบบด้วย Google / LINE ของจริง ----------
- * Google: ปุ่ม Sign in with Google (Google Identity Services) · คอมใช้ popup · มือถือใช้ redirect ผ่าน /api/google/callback
- * LINE:   /api/line/login → access.line.me → /api/line/callback (แลก token ฝั่งเซิร์ฟเวอร์ด้วย env ของ Vercel)
- * ผลลัพธ์กลับมาที่หน้าแอปทาง URL fragment (#google=… / #line=… / #login_error=…) มีแค่ ชื่อ อีเมล รูป · ไม่มี access token
- * ความลับ (LINE_CHANNEL_SECRET) อยู่ใน Vercel Environment Variables เท่านั้น
- */
-var Social = (function () {
-  var CFG = window.PW_CONFIG || {};
-  var ss = {
-    get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
-    set: function (k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} },
-    del: function (k) { try { sessionStorage.removeItem(k); } catch (e) {} }
-  };
-  var ua = navigator.userAgent || "";
-  var inLine = /\sLine\//i.test(ua);                                            // เบราว์เซอร์ในแอป LINE
-  var inApp = inLine || /FBAN|FBAV|Instagram|Messenger|MicroMessenger|; wv\)/i.test(ua); // เบราว์เซอร์ในแอปอื่น (Google ไม่อนุญาตให้ล็อกอิน)
-  var mobile = /iPhone|iPad|iPod|Android/i.test(ua);
-  var web = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  var gsiState = "idle", inited = false, onReady = null;
-  function rand() { var a = new Uint8Array(16); try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < 16; i++) a[i] = Math.floor(Math.random() * 256); } return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
-  function b64json(t) {
-    t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "=";
-    var bin = atob(t), bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return JSON.parse(new TextDecoder().decode(bytes));
-  }
-  // nonce ใส่ใน ID token ของ Google → ตรวจตอนกลับมาว่าเป็นการล็อกอินที่เริ่มจากเครื่องนี้จริง
-  function gNonce() { var n = ss.get("pw_g_nonce"); if (!n) { n = rand(); ss.set("pw_g_nonce", n); } return n; }
-  function loadGsi() {
-    if (!web || inApp || !CFG.googleClientId || gsiState !== "idle") return;
-    gsiState = "loading";
-    var sc = document.createElement("script");
-    sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; sc.defer = true;
-    sc.onload = function () { gsiState = "ready"; if (onReady) onReady(); };
-    sc.onerror = function () { gsiState = "failed"; };
-    document.head.appendChild(sc);
-  }
-  function gsi() { return gsiState === "ready" && window.google && google.accounts && google.accounts.id ? google.accounts.id : null; }
-  return {
-    ss: ss, inLine: inLine, inApp: inApp, mobile: mobile, web: web, loadGsi: loadGsi,
-    setOnReady: function (f) { onReady = f; },
-    // วางปุ่มของ Google ลงใน #gbtn (หน้าจอวาดใหม่ทุกครั้งที่ state เปลี่ยน → วางใหม่ทุกครั้ง)
-    renderGoogle: function (onCredential) {
-      var el = document.getElementById("gbtn"), id = gsi();
-      if (!el || !id) return;
-      if (!inited) {
-        id.initialize({
-          client_id: CFG.googleClientId, callback: onCredential, nonce: gNonce(), auto_select: false, cancel_on_tap_outside: true, itp_support: true,
-          ux_mode: mobile ? "redirect" : "popup", login_uri: location.origin + "/api/google/callback"
-        });
-        inited = true;
-      }
-      el.innerHTML = "";
-      id.renderButton(el, { type: "standard", theme: "outline", size: "large", shape: "pill", text: "continue_with", logo_alignment: "center", width: Math.min(400, el.clientWidth || 334), locale: "en" });
-    },
-    // ตรวจ ID token ที่ได้จาก popup (ลายเซ็นตรวจโดย Google ฝั่ง GIS · ที่นี่ตรวจผู้รับ อายุ ผู้ออก และ nonce)
-    fromCredential: function (cred) {
-      var p = b64json(String(cred).split(".")[1] || "");
-      var okIss = p.iss === "accounts.google.com" || p.iss === "https://accounts.google.com";
-      if (p.aud !== CFG.googleClientId || !okIss || !(p.exp * 1000 > Date.now()) || p.nonce !== ss.get("pw_g_nonce")) throw new Error("bad token");
-      ss.del("pw_g_nonce");
-      return { sub: p.sub, email: p.email_verified === false ? "" : p.email || "", name: p.name || "", picture: p.picture || "" };
-    },
-    startLine: function () {
-      var st = rand(); ss.set("pw_line_state", st);
-      location.href = "/api/line/login?state=" + st;
-    },
-    openExternal: function () { location.href = location.origin + "/?openExternalBrowser=1"; }, // LINE เปิดลิงก์นี้ใน Safari/Chrome
-    signOutGoogle: function () { var id = gsi(); if (id) { try { id.disableAutoSelect(); } catch (e) {} } },
-    // อ่านผลที่ /api/*/callback ส่งกลับมา แล้วลบออกจาก URL
-    takeReturn: function () {
-      var h = location.hash || "", m = /^#(line|google|login_error)=([^&]*)/.exec(h);
-      if (!m) return null;
-      try { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]openExternalBrowser=1/, "")); } catch (e) {}
-      if (m[1] === "login_error") { ss.del("pw_line_state"); return { error: m[2] || "1" }; }
-      try {
-        var p = b64json(m[2]);
-        if (m[1] === "line") { var st = ss.get("pw_line_state"); ss.del("pw_line_state"); if (!st || p.state !== st) return { error: "state" }; }
-        if (m[1] === "google") { var n = ss.get("pw_g_nonce"); ss.del("pw_g_nonce"); if (!n || p.nonce !== n) return { error: "nonce" }; }
-        return { provider: m[1], profile: { sub: p.sub, email: p.email || "", name: p.name || "", picture: p.picture || "" } };
-      } catch (e) { return { error: "decode" }; }
-    }
-  };
-})();
 
 /* ---------- Component หลัก ---------- */
 var Component = (function () {
@@ -1159,7 +1053,7 @@ var Component = (function () {
       const sp = D.sponsor;
 
       // ===== 1. เข้าใช้งาน =====
-      // หน้าแรก: เข้าสู่ระบบ / สมัครสมาชิก / LINE · Google / ดูก่อน / ลืมรหัสผ่าน
+      // หน้าแรก: เข้าสู่ระบบ / สมัครสมาชิก / Google / ดูก่อน / ลืมรหัสผ่าน
       const FRESH = { authId: "", authErr: null, authExists: false, pw: "", pwErr: null, showPw: false, otp: "", otpErr: null, pw1: "", pw2: "", setErr: null, accept: false, loginErr: null };
       // หลังเข้าระบบ: ถ้ายังไม่เคยถามเรื่องแจ้งเตือน → หน้าขออนุญาตก่อน
       // แล้วกลับไปหน้าที่กดค้างไว้ในโหมดดูก่อน และทำสิ่งนั้นต่อ (ถ้ามี) ไม่งั้นไปหน้าแรก
@@ -1182,36 +1076,8 @@ var Component = (function () {
           this.setState({ otpTick: Date.now() }); // นับถอยหลัง "ส่งอีกครั้ง"
         }, 1000);
       };
-      // LINE / Google (จำลอง): บัญชีใหม่ → ขั้นตั้งค่าเริ่มต้น · เคยเข้าแล้ว → หน้าแรกเลย
-      // ===== 2.3–2.4 หลังล็อกอินผ่าน Google / LINE =====
-      // หาบัญชีเดิม: เคยผูกกับผู้ให้บริการนี้ → อีเมลเดียวกับบัญชีที่สมัครไว้ → ไม่เจอ = บัญชีใหม่ (อีเมล หรือ line:<userId> ถ้า LINE ไม่ส่งอีเมล)
+      // Google: เชื่อมผ่าน Supabase ในขั้นที่ 3
       const LOGIN_FAIL = "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง";
-      const loginFail = () => set(ext({ screen: "login" }, FRESH, { loginErr: LOGIN_FAIL }));
-      const socialIn = (provider, p) => {
-        if (!p || !p.sub) return loginFail();
-        const email = p.email ? String(p.email).trim().toLowerCase() : "";
-        const linkedId = Store.findLinked(provider, p.sub) || (email && Store.account(email) ? email : null);
-        if (linkedId) {
-          const a = Store.account(linkedId);
-          a.links = ext(a.links, { [provider]: p.sub });
-          if (p.picture) a.picture = p.picture;
-          Store.signIn(linkedId); Store.save();
-          return afterSignIn();
-        }
-        const id = email || provider + ":" + p.sub;
-        Store.newAccount(id, email ? "email" : provider, { nickname: "", picture: p.picture || null, links: { [provider]: p.sub } });
-        Store.signIn(id);
-        set(ext({ screen: "setup", setupSocial: true, suNick: (p.name || "").trim(), suSort: "money" }, FRESH));
-      };
-      // ปุ่มของ Google (popup) ส่ง credential มาที่นี่
-      this._gsiCb = (resp) => { let p = null; try { p = Social.fromCredential(resp && resp.credential); } catch (e) { return loginFail(); } socialIn("google", p); };
-      // กลับมาจาก /api/*/callback (redirect)
-      this._socialReturn = (ret) => {
-        const pd = Social.ss.get("pw_pending"); Social.ss.del("pw_pending");
-        if (pd) { try { this._pending = JSON.parse(pd); } catch (e) {} }
-        if (ret.error) return loginFail();
-        socialIn(ret.provider, ret.profile);
-      };
       const idField = {
         id: s.authId || "", err: s.authErr, border: s.authErr ? "#D92D20" : "#D0D8E6", exists: !!s.authExists,
         onId: (e) => set({ authId: e.target.value, authErr: null, authExists: false })
@@ -1223,16 +1089,14 @@ var Component = (function () {
         goSignup: () => set(ext({ screen: "signupId", setupSocial: false }, FRESH)),
         goForgot: () => set(ext({ screen: "forgotId" }, FRESH, { authId: s.authId || "" })),
         back: () => this.navBack(),
-        line: () => { if (!Social.web) return set({ loginErr: LOGIN_FAIL }); if (this._pending) Social.ss.set("pw_pending", JSON.stringify(this._pending)); Social.startLine(); },
-        // ปุ่มสำรอง (ก่อนปุ่มของ Google โหลดเสร็จ / ในแอป LINE ที่ Google ไม่อนุญาต)
-        google: () => (Social.inLine ? Social.openExternal() : set({ loginErr: Social.inApp ? "เปิดลิงก์นี้ใน Safari หรือ Chrome เพื่อเข้าสู่ระบบด้วย Google" : LOGIN_FAIL })),
+        google: () => set({ loginErr: LOGIN_FAIL }),
         err: s.loginErr || "", hasErr: !!s.loginErr,
         // เข้าสู่ระบบ
         pw: s.pw || "", pwErr: s.pwErr, pwType: pwType, eye: eye, togglePw: () => set({ showPw: !s.showPw }),
         onPw: (e) => set({ pw: e.target.value, pwErr: null }),
         signin: () => {
           if (parsed.err) return set({ authErr: parsed.err });
-          if (!found || !found.pw) return set({ authErr: "ไม่พบบัญชีนี้ ตรวจอีเมล/เบอร์อีกครั้ง หรือสมัครสมาชิก" });
+          if (!found || !found.pw) return set({ authErr: "ไม่พบบัญชีนี้ ตรวจอีเมลอีกครั้ง หรือสมัครสมาชิก" });
           if (found.pw !== Store.hash(s.pw || "")) return set({ pwErr: "รหัสผ่านไม่ถูกต้อง ลองอีกครั้งหรือกด “ลืมรหัสผ่าน?”" });
           Store.signIn(parsed.id); afterSignIn();
         },
@@ -1245,7 +1109,7 @@ var Component = (function () {
         // ลืมรหัสผ่าน ①
         forgotNext: () => {
           if (parsed.err) return set({ authErr: parsed.err });
-          if (!found || !found.pw) return set({ authErr: "ไม่พบบัญชีนี้ ตรวจอีเมล/เบอร์อีกครั้ง" });
+          if (!found || !found.pw) return set({ authErr: "ไม่พบบัญชีนี้ ตรวจอีเมลอีกครั้ง" });
           startOtp("reset", parsed.id);
         }
       };
@@ -1298,7 +1162,7 @@ var Component = (function () {
             const ac = Store.account(id); if (ac) { ac.pw = Store.hash(a); Store.save(); }
             this.navBackTo("signin", ext(FRESH, { authId: id })); return this.flash("ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบได้เลย");
           }
-          const ac = Store.newAccount(id, /^\d{10}$/.test(id) ? "phone" : "email");
+          const ac = Store.newAccount(id, "email");
           ac.pw = Store.hash(a); Store.save(); Store.signIn(id);
           set({ screen: "setup", setupSocial: false, suNick: id.indexOf("@") > 0 ? id.split("@")[0] : "", suSort: "money" });
         },
@@ -1332,7 +1196,7 @@ var Component = (function () {
         delStep1: s.delAcct === 1, delStep2: s.delAcct === 2,
         delNext: () => set({ delAcct: 2 }),
         delCancel: () => set({ delAcct: 0 }),
-        delConfirm: () => { if (acct && !isDemo) Store.deleteAccount(acct.id); Store.signOut(); Social.signOutGoogle(); set(ext({ screen: "login", delAcct: 0, editNick: false }, FRESH)); this.flash("ลบบัญชีแล้ว"); }
+        delConfirm: () => { if (acct && !isDemo) Store.deleteAccount(acct.id); Store.signOut(); set(ext({ screen: "login", delAcct: 0, editNick: false }, FRESH)); this.flash("ลบบัญชีแล้ว"); }
       };
       const changepw = {
         cp0: s.cp0 || "", cp1: s.cp1 || "", cp2: s.cp2 || "", err: s.cpErr, type: pwType, eye: eye,
@@ -1408,11 +1272,11 @@ var Component = (function () {
         isOtp: screen === "otp", isSetpw: screen === "setpw", isSetup: screen === "setup", isChangepw: screen === "changepw",
         auth: auth, otp: otp, setpw: setpw, setup: setup, profile: profile, changepw: changepw, guestSheet: guestSheet, isGuest: guest, isMember: !guest,
         back: () => this.navBack(), // ปุ่ม ← ทุกหน้า
-        // แถบความคืบหน้าการสมัคร 4 ขั้น: อีเมล/เบอร์ → OTP → รหัสผ่าน → ตั้งค่า
+        // แถบความคืบหน้าการสมัคร 4 ขั้น: อีเมล → OTP → รหัสผ่าน → ตั้งค่า
         progress: [1, 2, 3, 4].map((n) => ({ bg: n <= ({ signupId: 1, otp: 2, setpw: 3, setup: 4 }[screen] || 1) ? "#2F6BD0" : "#D6E2F3" })),
         stepText: "ขั้นที่ " + ({ signupId: 1, otp: 2, setpw: 3, setup: 4 }[screen] || 1) + " จาก 4",
         toLogin: () => { Store.db.onboarded = true; Store.save(); set(ext({ screen: "login" }, FRESH)); },
-        logout: () => { Store.signOut(); Social.signOutGoogle(); set(ext({ screen: "login", editNick: false }, FRESH)); this.flash("ออกจากระบบแล้ว"); },
+        logout: () => { Store.signOut(); set(ext({ screen: "login", editNick: false }, FRESH)); this.flash("ออกจากระบบแล้ว"); },
         toPerm: () => set({ screen: "perm", permNext: "login" }),
         allowNotif: () => { Store.db.permAsked = true; Store.db.perm = "granted"; Store.db.onboarded = true; Store.save(); if (s.permNext === "__resume") resume(); else set({ screen: s.permNext || "login" }); this.flash("เปิดการแจ้งเตือนแล้ว"); },
         laterNotif: () => { Store.db.permAsked = true; Store.db.perm = "later"; Store.db.onboarded = true; Store.save(); if (s.permNext === "__resume") resume(); else set({ screen: s.permNext || "login" }); },
@@ -1626,15 +1490,9 @@ var Component = (function () {
       var again = document.getElementById(aid);
       if (again) { again.focus(); if (sel) { try { again.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
     }
-    Social.renderGoogle(function (r) { inst._gsiCb(r); }); // ปุ่ม Sign in with Google ของจริง (ถ้าอยู่หน้าเข้าใช้งาน)
   }
   inst._h = render;
   render();
-  // ผลจากการล็อกอินด้วย Google / LINE แบบ redirect · แล้วค่อยโหลดปุ่มของ Google
-  var socialRet = Social.takeReturn();
-  if (socialRet) inst._socialReturn(socialRet);
-  Social.setOnReady(function () { render(); });
-  Social.loadGsi();
   var holder = document.getElementById("holder");
   function fit() {
     var w = window.innerWidth, h = window.innerHeight;
