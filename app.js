@@ -84,15 +84,23 @@ var PW = (function () {
 })();
 
 /* ---------- บัญชีผู้ใช้และการตั้งค่า ----------
- * ไม่มีระบบหลังบ้าน: เก็บทุกอย่างใน localStorage คีย์ "parkwise.v2" และห่อ try/catch ทุกครั้ง
- * ถ้าเบราว์เซอร์ปิด storage แอปยังใช้งานได้ แค่จำค่าไม่ได้หลังปิดหน้า
+ * ไม่มีระบบหลังบ้าน: เก็บใน localStorage และห่อ try/catch ทุกครั้ง
+ *   "parkwise.v2"               = สถานะแอป (บัญชีที่เข้าระบบอยู่ · โหมดดูก่อน · ผ่าน onboarding/ขอสิทธิ์แจ้งเตือนแล้ว)
+ *   "parkwise.account:<อีเมล/เบอร์>" = ข้อมูลของแต่ละบัญชี (แยกคีย์ต่อบัญชี)
+ * บัญชีใหม่เริ่มจากศูนย์ · ข้อมูลตัวอย่างอยู่ในบัญชีเดโมเท่านั้น
  */
 var Store = (function () {
-  var KEY = "parkwise.v2";
-  var db = {};
-  try { db = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { db = {}; }
-  if (!db.accounts) db.accounts = {};
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+  var KEY = "parkwise.v2", AKEY = "parkwise.account:", DEMO_ID = "demo@parkwise.app";
+  function read(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  var db = read(KEY) || {};
+  var cache = {};
+  // ย้ายข้อมูลรูปแบบเก่า (ทุกบัญชีอยู่ในคีย์เดียว) ไปเป็นคีย์แยกต่อบัญชี
+  if (db.accounts) { Object.keys(db.accounts).forEach(function (id) { write(AKEY + id, db.accounts[id]); }); delete db.accounts; write(KEY, db); }
+  function account(id) { if (!id) return null; if (!(id in cache)) cache[id] = read(AKEY + id); return cache[id]; }
+  function save() { write(KEY, db); Object.keys(cache).forEach(function (id) { if (cache[id]) write(AKEY + id, cache[id]); }); }
   // แฮชอย่างง่าย เพื่อไม่เก็บรหัสผ่านเป็นข้อความตรง ๆ (เดโมเท่านั้น ไม่ใช่ความปลอดภัยระดับจริง)
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return "h" + h.toString(16); }
   // แยกเองว่าเป็นอีเมลหรือเบอร์ แล้วตรวจรูปแบบ → { id, kind } หรือ { err }
@@ -109,24 +117,35 @@ var Store = (function () {
     return { err: "กรุณากรอกอีเมลหรือเบอร์โทรศัพท์ให้ถูกต้อง" };
   }
   function display(id) { return /^\d{10}$/.test(id) ? id.slice(0, 3) + "-" + id.slice(3, 6) + "-" + id.slice(6) : id; }
+  // บัญชีใหม่: ไม่มีสถานที่โปรด ประวัติ ค่าใช้จ่าย หรือรายงานสถานะ
   function newAccount(id, kind, extra) {
     var a = Object.assign({
       id: id, kind: kind, pw: null, nickname: "", createdAt: Date.now(),
-      prefs: { sort: "money", travelMin: 30 }, favorites: [], plus: null, notifs: [],
-      trips: JSON.parse(JSON.stringify(PW.D.trips)) // ประวัติเริ่มต้นสำหรับเดโม
+      prefs: { sort: "money", travelMin: 30 }, favorites: [], plus: null, notifs: [], trips: []
     }, extra || {});
-    db.accounts[id] = a; save(); return a;
+    cache[id] = a; write(AKEY + id, a); return a;
   }
+  function deleteAccount(id) { cache[id] = null; drop(AKEY + id); if (db.session === id) db.session = null; write(KEY, db); }
+  // บัญชีเดโม (demo@parkwise.app / parkwise123 · ระบุใน README เท่านั้น): ข้อมูลตัวอย่างทั้งหมดอยู่ที่นี่
+  function ensureDemo() {
+    if (account(DEMO_ID)) return;
+    newAccount(DEMO_ID, "email", {
+      pw: hash("parkwise123"), nickname: "น้องพาร์ค", demo: true,
+      favorites: [{ id: "fdemo", place: "มธ. ท่าพระจันทร์", label: "เรียน", time: "09:00", regularLot: PW.D.user.regularLot }],
+      trips: clone(PW.D.trips), monthsHistory: clone(PW.D.monthsHistory), yearHistory: clone(PW.D.yearHistory),
+      notifs: [{ id: "ndemo", lotId: "wat-mahathat", lotName: "วัดมหาธาตุ", sendAt: Date.now() - 20 * 60000, answered: null }]
+    });
+  }
+  ensureDemo();
   return {
-    db: db, save: save, hash: hash, parseId: parseId, display: display, newAccount: newAccount,
+    db: db, save: save, hash: hash, parseId: parseId, display: display, newAccount: newAccount, account: account,
     OTP_TEST: "123456", // รหัส OTP ทดสอบ (ระบุใน README เท่านั้น ไม่แสดงบนจอ)
-    DEMO_ID: "demo@parkwise.app", // บัญชีเดโม (ระบุใน README เท่านั้น) ลบไม่ได้
-    deleteAccount: function (id) { delete db.accounts[id]; if (db.session === id) db.session = null; save(); },
-    user: function () { return db.session ? db.accounts[db.session] || null : null; },
+    DEMO_ID: DEMO_ID, deleteAccount: deleteAccount,
+    user: function () { return db.session ? account(db.session) : null; },
     signIn: function (id) { db.session = id; db.guest = false; save(); },
     signOut: function () { db.session = null; db.guest = false; save(); },
     // หน้าแรกที่เปิด: เข้าระบบอยู่/ดูก่อน → หน้าแรก · เคยผ่าน onboarding → หน้าเข้าใช้ · ครั้งแรก → splash
-    startScreen: function () { return (db.session && db.accounts[db.session]) || db.guest ? "home" : db.onboarded ? "login" : "splash"; }
+    startScreen: function () { return (db.session && account(db.session)) || db.guest ? "home" : db.onboarded ? "login" : "splash"; }
   };
 })();
 
@@ -257,8 +276,8 @@ var Component = (function () {
         handle: acct ? Store.display(acct.id) : "",
         favoritePlace: fav0 ? fav0.place : D.user.favoritePlace,
         favoriteLabel: fav0 ? fav0.label : D.user.favoriteLabel,
-        usualTime: fav0 ? fav0.time : D.user.usualTime,
-        regularLot: (fav0 && fav0.regularLot) || D.user.regularLot
+        usualTime: (fav0 && fav0.time) || "09:00",      // ใช้แนะนำที่จอดในแจ้งเตือนปิดถนน
+        regularLot: (fav0 && fav0.regularLot) || null
       };
       const pri = s.pri != null ? s.pri : (acct && acct.prefs.sort) || "money";
       // ParkWise Plus (ชำระเงินจำลอง) และการตั้งค่าแจ้งเตือน (เก็บต่อบัญชีใน localStorage)
@@ -513,13 +532,14 @@ var Component = (function () {
       });
 
       // ----- ประวัติ / สรุปรายเดือน (ข้อมูลตัวอย่าง) -----
-      const trips = acct ? acct.trips : JSON.parse(JSON.stringify(D.trips));
+      const trips = (acct && acct.trips) || [];
       const total = trips.reduce((a, t) => a + t.cost, 0);
       const followedN = trips.filter((t) => t.followed).length;
-      const prevM = D.monthsHistory[D.monthsHistory.length - 1];
-      const months = D.monthsHistory.concat([{ m: D.currentMonthLabel.short, v: total }]);
-      const maxV = Math.max.apply(null, months.map((m) => m.v));
-      const changePct = Math.round(((total - prevM.v) / prevM.v) * 100);
+      const pastMonths = (acct && acct.monthsHistory) || [];
+      const prevM = pastMonths[pastMonths.length - 1] || null;
+      const months = pastMonths.concat([{ m: D.currentMonthLabel.short, v: total }]);
+      const maxV = Math.max(1, Math.max.apply(null, months.map((m) => m.v)));
+      const changePct = prevM && prevM.v ? Math.round(((total - prevM.v) / prevM.v) * 100) : 0;
       const byPlace = {};
       trips.forEach((t) => { byPlace[t.place] = (byPlace[t.place] || 0) + t.cost; });
       const ranked = Object.keys(byPlace).map((k) => ({ k: k, v: byPlace[k] })).sort((a, b) => b.v - a.v);
@@ -543,41 +563,29 @@ var Component = (function () {
       const freeLot = LOTS.find((l) => l.price.value !== null && l.access.value === "public" && PW.cost(l, 3) === 0);
       const hist = {
         total: total, count: trips.length, avg: trips.length ? Math.round(total / trips.length) : 0,
-        change: (changePct <= 0 ? "↓ " : "↑ ") + Math.abs(changePct) + "% จาก " + prevM.m,
+        change: prevM ? (changePct <= 0 ? "↓ " : "↑ ") + Math.abs(changePct) + "% จาก " + prevM.m : "", hasChange: !!prevM,
+        empty: trips.length === 0, notEmpty: trips.length > 0,
         changeFg: changePct <= 0 ? "#1B6E52" : "#9E2A4D", changeBg: changePct <= 0 ? "#DDF2EA" : "#FDE3EB",
         monthLong: D.currentMonthLabel.long,
         months: months.map((m, i) => ext(m, { h: Math.max(6, Math.round((m.v / maxV) * 80)), bg: i === months.length - 1 ? "#3F7FE0" : "#C7DDF5" })),
-        insight: "เดือนนี้ใช้จ่าย ฿" + total + " (" + (changePct <= 0 ? "น้อยกว่า" : "มากกว่า") + " " + prevM.m + " " + Math.abs(changePct) + "%) ค่าจอดตอนไป " + top[0].k + " สูงที่สุด (฿" + top[0].v + ")"
+        insight: !trips.length ? "ยังไม่มีค่าใช้จ่ายเดือนนี้ กดนำทางไปที่จอดครั้งแรก แล้วแอปจะสรุปให้ทุกเดือน"
+          : "เดือนนี้ใช้จ่าย ฿" + total + (prevM ? " (" + (changePct <= 0 ? "น้อยกว่า" : "มากกว่า") + " " + prevM.m + " " + Math.abs(changePct) + "%)" : "") + " ค่าจอดตอนไป " + top[0].k + " สูงที่สุด (฿" + top[0].v + ")"
           + (freeLot ? " · " + freeLot.name + " จอดฟรีแต่ปิด 18:00 เหมาะกับวันที่เรียนไม่เกินเย็น" : "")
           + " · คุณเลือกตามคำแนะนำ AI " + followedN + " จาก " + trips.length + " ครั้ง",
         trips: trips.map((t) => { const l = PW.lotById(t.lotId); return ext(t, { lot: l ? l.name : t.lotId, costLabel: PW.money(t.cost) }); })
       };
       const stats = [
-        { k: "เลือกตามคำแนะนำ AI", v: Math.round((followedN / trips.length) * 100) + "%", bg: "#DDF2EA", fg: "#1B6E52" },
+        { k: "เลือกตามคำแนะนำ AI", v: trips.length ? Math.round((followedN / trips.length) * 100) + "%" : "—", bg: "#DDF2EA", fg: "#1B6E52" },
         { k: "ลานที่ใช้บ่อยที่สุด", v: favLot ? favLot.short : "—", bg: "#E3F0FC", fg: "#1F5BB8" },
-        { k: "ค่าจอดเฉลี่ยต่อครั้ง", v: "฿" + hist.avg, bg: "#FFF3D1", fg: "#6B4E00" }
+        { k: "ค่าจอดเฉลี่ยต่อครั้ง", v: trips.length ? "฿" + hist.avg : "—", bg: "#FFF3D1", fg: "#6B4E00" }
       ];
-      const learned = n3on
+      const learned = !trips.length ? "ยังไม่มีประวัติการจอด AI จะเรียนรู้หลังจากคุณเริ่มใช้งาน" : n3on
         ? "จาก " + trips.length + " ทริปล่าสุด คุณเลือกตาม AI " + followedN + " ครั้ง และใช้ " + (favLot ? favLot.name : "-") + " บ่อยที่สุด ตอนนี้ AI ใช้ “" + priLabel + "” เป็นค่าเริ่มต้นในการจัดอันดับ"
         : "ปิดการเรียนรู้อยู่ AI จะจัดอันดับจากความชอบที่คุณตั้งไว้เท่านั้น";
 
-      // ----- แจ้งเตือน (ของเดิม ปรับให้ใช้เกณฑ์สถานะเดียวกัน) -----
-      const regular = PW.lotById(U.regularLot);
-      const regOpen = PW.HOURS.map((h) => ({ h: h, st: lotStatus(regular, T0, h) })).filter((x) => !x.st.closed);
-      const regPeak = regOpen.slice().sort((a, b) => b.st.v - a.st.v)[0];
-      const notes = {
-        n1t: "ที่จอดประจำน่าจะเต็มในช่วงที่คุณมักไป",
-        n1d: regular.name + " · วันนี้ช่วง " + PW.hhmm(regPeak.h) + " " + lvTxt(regPeak),
-        n2t: "มีที่จอดราคาถูกกว่าใกล้คุณ",
-        n2d: cheapest.name + " · " + PW.money(cheapest.cost) + " / " + hours + " ชม. (เดิน " + cheapest.walk.minutes + " นาที)",
-        n3d: "เดือนนี้คุณใช้จ่าย ฿" + total + " (" + hist.change + ")",
-        n4t: n3on ? "เปิดใช้งาน AI Personalization แล้ว" : "AI Personalization ปิดอยู่",
-        n4d: n3on ? "ระบบจะเรียนรู้พฤติกรรมเพื่อแนะนำที่จอดที่เหมาะกับคุณ" : "เปิดได้ที่หน้าโปรไฟล์",
-        a1: () => set({ screen: "avail", avLot: regular.id, dayOffset: 0 }),
-        a2: () => set({ screen: "detail", detailId: cheapest.id }),
-        a3: () => set({ screen: "history", htab: "month" }),
-        a4: () => set({ screen: "profile" })
-      };
+      // ที่จอดใกล้ที่สุด (ใช้เมื่อสถานที่โปรดไม่ได้ตั้งที่จอดประจำ)
+      const nearestLot = LOTS.filter((l) => l.access.value === "public").sort((a, b) => a.walk.minutes - b.walk.minutes)[0];
+      const regular = PW.lotById(U.regularLot) || nearestLot;
 
       // ----- ตัวเลือกวัน -----
       const dayPicker = !!s.dayPicker;
@@ -628,6 +636,7 @@ var Component = (function () {
         if (hit) return "ที่จอดประจำของคุณ (" + PW.lotById(hit).name + ") ได้รับผลกระทบ";
         if (cs.some((c) => c.closedLots.some((id) => nearFav.indexOf(id) !== -1))) return "ลานรอบ" + U.favoritePlace + " (สถานที่โปรด) ได้รับผลกระทบ";
         if (plannedLot && ids.indexOf(plannedLot) !== -1) return "ลานในแผนเดินทางของคุณได้รับผลกระทบ";
+        if (!favs.length) return "ประกาศในย่านท่าพระจันทร์";
         return allArea ? "คุณเลือกรับทุกประกาศในย่านท่าพระจันทร์" : "";
       };
       const recommendFor = (d, h) => LOTS.map((l) => ({ l: l, st: lotStatus(l, d, h) })).filter((x) => !x.st.closed)
@@ -742,11 +751,14 @@ var Component = (function () {
       const planDest = planSet ? destLabel : U.favoritePlace;
       const nowM = new Date().getHours() * 60 + new Date().getMinutes();
       const planBase = planSet ? dayOffset : 0;
-      const baseM = planSet ? arrH * 60 : fav0 ? PW.toMin(favTimeOn(fav0, T0)) : usualH * 60;
-      const autoDay = planBase === 0 && nowM >= baseM ? 1 : planBase; // เลยเวลาของวันนี้แล้ว → พรุ่งนี้
+      const soon = Math.round((nowM + 30) / 15) * 15; // ตอนนี้ + 30 นาที ปัดเป็น 15 นาที
+      const soonDay = soon >= 1440 ? 1 : 0, soonM = soon % 1440;
+      const favHasTime = !!(fav0 && (fav0.time || (isPlus && fav0.weekly && Object.keys(fav0.weekly).length)));
+      const baseM = planSet ? arrH * 60 : favHasTime ? PW.toMin(favTimeOn(fav0, T0) || PW.minToStr(soonM)) : soonM;
+      const autoDay = planSet ? (planBase === 0 && nowM >= baseM ? 1 : planBase) : favHasTime ? (nowM >= baseM ? 1 : 0) : soonDay; // เลยเวลาของวันนี้แล้ว → พรุ่งนี้
       const homeDay = s.homeDay != null ? s.homeDay : autoDay;
       const homeDate = PW.addDays(T0, homeDay);
-      const planM = planSet ? arrH * 60 : fav0 ? PW.toMin(favTimeOn(fav0, homeDate)) : usualH * 60;
+      const planM = planSet ? arrH * 60 : favHasTime ? PW.toMin(favTimeOn(fav0, homeDate) || favTimeOn(fav0, T0) || PW.minToStr(soonM)) : soonM;
       const planH = planM / 60;
       const homeDayWord = relWord(homeDay) || PW.thDate(homeDate);
       const homeWhen = homeDayWord + " " + PW.minToStr(planM);
@@ -864,7 +876,7 @@ var Component = (function () {
         const on = fav0 && f.id === fav0.id;
         const fd = on ? homeDay : (nowM >= PW.toMin(favTimeOn(f, T0)) ? 1 : 0);
         const fdate = PW.addDays(T0, fd), fm = PW.toMin(favTimeOn(f, fdate));
-        const rl = PW.lotById(f.regularLot || D.user.regularLot), rs = lotStatus(rl, fdate, fm / 60), RL = PW.LEVELS[rs.idx];
+        const rl = PW.lotById(f.regularLot) || nearestLot, rs = lotStatus(rl, fdate, fm / 60), RL = PW.LEVELS[rs.idx];
         return {
           label: f.label, place: f.place, when: (relWord(fd) || PW.thDate(fdate)) + " " + PW.minToStr(fm),
           border: on && favs.length > 1 ? "2px solid #3F7FE0" : "1px solid #E4E9F2", width: favs.length > 1 ? "286px" : "100%",
@@ -948,11 +960,11 @@ var Component = (function () {
 
       // แจ้งเตือนเช้า "ออกจากบ้านกี่โมงดี" (Plus): เวลาออก = เวลาถึง − เดินจากลาน − เดินทางจากบ้าน
       let leavePush = null;
-      if (leaveOn && fav0) {
+      if (leaveOn && fav0 && fav0.time) {
         const fm = PW.toMin(fav0.time);
         const nowMin2 = new Date().getHours() * 60 + new Date().getMinutes();
         let dd2 = 0;
-        for (let k = 0; k < 8; k++) { const d = PW.addDays(T0, k); if ((fav0.days || []).indexOf(d.getDay()) !== -1 && (k > 0 || nowMin2 < fm - travelMin)) { dd2 = k; break; } }
+        for (let k = 0; k < 8; k++) { const d = PW.addDays(T0, k); if ((!fav0.days || fav0.days.indexOf(d.getDay()) !== -1) && (k > 0 || nowMin2 < fm - travelMin)) { dd2 = k; break; } }
         const ld = PW.addDays(T0, dd2);
         const pick = aiPickFor(ld, fm / 60);
         if (pick) {
@@ -968,7 +980,7 @@ var Component = (function () {
       }
 
       // สรุปค่าใช้จ่ายทั้งปี + ส่งออก CSV (Plus)
-      const Y = D.yearHistory;
+      const Y = (acct && acct.yearHistory) || { year: T0.getFullYear(), months: [] };
       const yearMonths = Y.months.concat([{ m: D.currentMonthLabel.short, v: total }]);
       const yearTotal = yearMonths.reduce((a, m) => a + m.v, 0);
       const yMax = Math.max.apply(null, yearMonths.map((m) => m.v));
@@ -979,7 +991,8 @@ var Component = (function () {
         .concat(yearMonths.map((m) => [m.m, m.v].map(csvCell).join(","))).join("\n");
       const year = {
         label: "ปี " + (Y.year + 543), total: yearTotal, avg: Math.round(yearTotal / yearMonths.length),
-        months: yearMonths.map((m, i) => ({ m: m.m, v: m.v, h: Math.max(4, Math.round((m.v / yMax) * 70)), bg: i === yearMonths.length - 1 ? "#3F7FE0" : "#C7DDF5" })),
+        cols: "repeat(" + yearMonths.length + ", minmax(0, 1fr))",
+        months: yearMonths.map((m, i) => ({ m: m.m, v: m.v, h: Math.max(4, Math.round((m.v / (yMax || 1)) * 70)), bg: i === yearMonths.length - 1 ? "#3F7FE0" : "#C7DDF5" })),
         csvHref: "data:text/csv;charset=utf-8," + encodeURIComponent(csv), csvName: "parkwise-" + Y.year + ".csv",
         exported: () => setTimeout(() => this.flash("ส่งออกไฟล์ CSV แล้ว"), 0)
       };
@@ -1002,7 +1015,7 @@ var Component = (function () {
       };
       const afterSignIn = () => (Store.db.permAsked ? resume() : set(ext({ screen: "perm", permNext: "__resume" }, FRESH)));
       const parsed = Store.parseId(s.authId || "");
-      const found = parsed.id ? Store.db.accounts[parsed.id] : null;
+      const found = parsed.id ? Store.account(parsed.id) : null;
       const startOtp = (mode, id) => {
         set({ screen: "otp", otpMode: mode, otpId: id, otp: "", otpErr: null, otpSentAt: Date.now() });
         clearInterval(this._otpTimer);
@@ -1016,7 +1029,7 @@ var Component = (function () {
       const SOCIAL = { line: "LINE", google: "Google", apple: "Apple" };
       const social = (kind) => {
         const id = kind + ":demo";
-        if (Store.db.accounts[id]) { Store.signIn(id); return afterSignIn(); }
+        if (Store.account(id)) { Store.signIn(id); return afterSignIn(); }
         Store.newAccount(id, kind, { nickname: "ผู้ใช้ " + SOCIAL[kind] });
         Store.signIn(id);
         set(ext({ screen: "setup", setupSocial: true, suNick: "ผู้ใช้ " + SOCIAL[kind], suSort: "money" }, FRESH));
@@ -1102,7 +1115,7 @@ var Component = (function () {
           if (s.otpMode === "signup" && !s.accept) return set({ setErr: "กรุณายอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัว" });
           const id = s.otpId;
           if (s.otpMode === "reset") {
-            const ac = Store.db.accounts[id]; if (ac) { ac.pw = Store.hash(a); Store.save(); }
+            const ac = Store.account(id); if (ac) { ac.pw = Store.hash(a); Store.save(); }
             set(ext({ screen: "signin" }, FRESH, { authId: id })); return this.flash("ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบได้เลย");
           }
           const ac = Store.newAccount(id, /^\d{10}$/.test(id) ? "phone" : "email");
@@ -1296,7 +1309,7 @@ var Component = (function () {
         htabs: { list: segItem(htab === "list"), month: segItem(htab === "month"), year: segItem(htab === "year") },
         hList: () => set({ htab: "list" }), hMonth: () => set({ htab: "month" }),
         hYear: isPlus ? () => set({ htab: "year" }) : upsell("สรุปค่าใช้จ่ายทั้งปี + ส่งออก CSV"), yearTabLabel: isPlus ? "ทั้งปี" : "ทั้งปี 🔒",
-        stats: stats, learned: learned, notes: notes,
+        stats: stats, learned: learned,
         emptyText: "ยังไม่มีข้อมูลที่จอดสำหรับ “" + destLabel + "” ตอนนี้แอปครอบคลุมเฉพาะรอบ มธ. ท่าพระจันทร์ ลองค้นสถานที่ใกล้เคียงแทน",
         defDec: () => set({ defHours: Math.max(1, defHours - 1), hours: Math.max(1, defHours - 1) }),
         defInc: () => set({ defHours: Math.min(6, defHours + 1), hours: Math.min(6, defHours + 1) }),
