@@ -42,16 +42,16 @@ async function rest(path, opts) {
 async function rateLimited(ip, kind) {
   const since = new Date(Date.now() - 3600e3).toISOString();
   const r = await rest("phone_auth_attempts?select=id&ip=eq." + encodeURIComponent(ip) + "&kind=eq." + kind + "&created_at=gte." + encodeURIComponent(since));
-  if (!r.ok) throw new Error("attempts_read_failed");
+  if (!r.ok) throw new Error("attempts_read_failed:" + r.status);
   const rows = await r.json();
   if (rows.length >= 5) return true;
   const w = await rest("phone_auth_attempts", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ip: ip, kind: kind }) });
-  if (!w.ok) throw new Error("attempts_write_failed");
+  if (!w.ok) throw new Error("attempts_write_failed:" + w.status);
   return false;
 }
 async function profileByPhone(key) {
   const r = await rest("profiles?select=id&phone=eq." + encodeURIComponent(key));
-  if (!r.ok) throw new Error("profile_read_failed");
+  if (!r.ok) throw new Error("profile_read_failed:" + r.status);
   const rows = await r.json();
   return rows[0] || null;
 }
