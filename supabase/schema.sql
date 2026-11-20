@@ -265,3 +265,8 @@ update public.profiles set settings = settings - 'defHours' where settings ? 'de
 
 -- ผู้ใช้แก้คอลัมน์ใหม่ของตัวเองได้ (profiles ให้สิทธิ์แก้ทีละคอลัมน์ · RLS ยังจำกัดให้แก้ได้เฉพาะแถวของตัวเอง)
 grant update (last_duration, last_plan) on public.profiles to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 11) migration 2026-11-21: ลบ profiles.last_plan (เลิกใช้การ์ด "แผนล่าสุด")
+-- ---------------------------------------------------------------------
+alter table public.profiles drop column if exists last_plan;

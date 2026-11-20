@@ -171,7 +171,6 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #98A2B3; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M9 5l7 7-7 7"></path></svg>
     </button>
   </sc-for>
-  <button type="button" onClick="{{goSearch}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #667085; font: inherit; font-size: 15px; cursor: pointer; border-radius: 16px; height: 52px; padding: 0 16px; display: flex; align-items: center; gap: 10px; text-align: left"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #2F6BD0; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>ไปไหน? ค้นหาสถานที่ เช่น มธ. ท่าพระจันทร์</button>
   <sc-if value="{{hasFavs}}" hint-placeholder-val="{{ true }}">
   <div style="display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 2px 16px 6px">
     <sc-for list="{{homeFavs}}" as="f" hint-placeholder-count="2">
@@ -191,21 +190,25 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     <span style="display: flex; flex-direction: column; gap: 2px"><span class="disp" style="font-weight: 700; font-size: 16px">ตั้งสถานที่ที่ไปบ่อย</span><span style="font-size: 13px; color: #475467">เช่น ที่เรียน ที่ทำงาน · แอปจะเตรียมที่จอดให้ตามวันและเวลาที่คุณไป</span></span>
   </button>
   </sc-if>
-  <sc-if value="{{home.hasPlan}}" hint-placeholder-val="{{ false }}">
-  <div class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 10px">
-    <div style="display: flex; align-items: center; justify-content: space-between">
-      <span class="disp" style="font-weight: 600; font-size: 18px; color: #1D2939">แผนล่าสุด</span>
-      <button type="button" onClick="{{home.plan.all}}" class="btn-text" style="display: flex; align-items: center; gap: 2px">ดูทั้งหมด<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M9 5l7 7-7 7"></path></svg></button>
+  <button type="button" onClick="{{goSearch}}" style="border: 1px solid #D0D8E6; background: #FFFFFF; color: #667085; font: inherit; font-size: 15px; cursor: pointer; border-radius: 16px; height: 52px; padding: 0 16px; display: flex; align-items: center; gap: 10px; text-align: left"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #2F6BD0; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>ไปไหน? ค้นหาสถานที่ เช่น มธ. ท่าพระจันทร์</button>
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+      <span class="disp" style="font-weight: 600; font-size: 18px; color: #1D2939">{{home.recs.title}}</span>
+      <button type="button" onClick="{{home.recs.change}}" class="btn-text" style="flex-shrink: 0">เปลี่ยน</button>
     </div>
-    <span style="font-size: 14px; font-weight: 600; color: #1F5BB8">🕐 {{home.plan.line}}</span>
-    <sc-if value="{{home.plan.hasAi}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{home.plan.all}}" style="background: linear-gradient(135deg, #F2F8FF, #F1EEFF); border: 2px solid #7A5AF8; border-radius: 16px; padding: 10px 12px; color: #344054; font: inherit; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 4px">
-      <span style="font-size: 12px; font-weight: 800; color: #5B3FD6">✦ AI เลือกให้</span>
-      <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span class="disp" style="font-weight: 700; font-size: 16px; color: #1D2939">{{home.plan.aiName}}</span><span class="stchip" style="background: {{home.plan.aiBg}}; color: {{home.plan.aiFg}}">{{home.plan.aiSt}}</span></span>
-      <span style="font-size: 13px; color: #475467">{{home.plan.aiMeta}}</span>
-    </button></sc-if>
-    <button type="button" onClick="{{home.plan.edit}}" class="btn-outline">แก้แผน</button>
+    <sc-for list="{{home.recs.top}}" as="r" hint-placeholder-count="3">
+    <button type="button" onClick="{{r.open}}" style="border: {{r.border}}; background: #FFFFFF; color: #344054; font: inherit; cursor: pointer; text-align: left; border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; gap: 10px">
+      <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{r.name}}</span><sc-if value="{{r.hasTag}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 600; background: #DDF2EA; color: #1B6E52; border-radius: 999px; padding: 1px 8px">แนะนำ</span></sc-if></span>
+        <span class="disp" style="font-weight: 700; font-size: 16px; color: #1D2939">{{r.main}}</span>
+        <span style="font-size: 12px; color: #667085">{{r.rest}}</span>
+        <span style="font-size: 12px; font-weight: 600; color: {{r.nowFg}}">{{r.now}}</span>
+      </span>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #98A2B3; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M9 5l7 7-7 7"></path></svg>
+    </button>
+    </sc-for>
+    <button type="button" onClick="{{home.recs.goAll}}" class="btn-text" style="align-self: flex-start; display: flex; align-items: center; gap: 2px">ดูทั้งหมด<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M9 5l7 7-7 7"></path></svg></button>
   </div>
-  </sc-if>
   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
     <button type="button" onClick="{{goFavList}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; color: #344054; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 84px"><span style="width: 56px; height: 56px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E4E9F2; color: #2F6BD0; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"></path></svg></span><span style="font-size: 12px; line-height: 1.35; text-align: center">สถานที่<br>โปรด</span></button><button type="button" onClick="{{goHistory}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; color: #344054; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 84px"><span style="width: 56px; height: 56px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E4E9F2; color: #2F6BD0; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M4 12a8 8 0 1 0 2.4-5.7"></path><path d="M4 4v4h4"></path><path d="M12 8v4l3 2"></path></svg></span><span style="font-size: 12px; line-height: 1.35; text-align: center">ประวัติ<br>การจอด</span></button><button type="button" onClick="{{goMonthly}}" style="border: none; background: transparent; font: inherit; cursor: pointer; padding: 0; color: #344054; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 84px"><span style="width: 56px; height: 56px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E4E9F2; color: #2F6BD0; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6"></path><path d="M9 12h6"></path></svg></span><span style="font-size: 12px; line-height: 1.35; text-align: center">ค่าใช้จ่าย</span></button>
   </div>
@@ -213,6 +216,23 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     <span style="font-size: 10px; font-weight: 700; color: #667085; border: 1px solid #D0D8E6; border-radius: 6px; padding: 1px 6px; flex-shrink: 0">โฆษณา</span>
     <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-size: 13px; font-weight: 700; color: #1D2939">{{ad.title}}</span><span style="font-size: 12px; color: #475467">{{ad.text}}</span></span>
   </div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isRecAll}}" hint-placeholder-val="{{ false }}">
+<div class="screen">
+  <div class="topbar"><button type="button" onClick="{{back}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">{{home.recs.title}}</h1></div><button type="button" onClick="{{home.recs.change}}" class="btn-text" style="flex-shrink: 0">เปลี่ยน</button></div>
+  <sc-for list="{{home.recs.all}}" as="r" hint-placeholder-count="6">
+    <button type="button" onClick="{{r.open}}" style="border: {{r.border}}; background: #FFFFFF; color: #344054; font: inherit; cursor: pointer; text-align: left; border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; gap: 10px">
+      <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{r.name}}</span><sc-if value="{{r.hasTag}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 600; background: #DDF2EA; color: #1B6E52; border-radius: 999px; padding: 1px 8px">แนะนำ</span></sc-if></span>
+        <span class="disp" style="font-weight: 700; font-size: 16px; color: #1D2939">{{r.main}}</span>
+        <span style="font-size: 12px; color: #667085">{{r.rest}}</span>
+        <span style="font-size: 12px; font-weight: 600; color: {{r.nowFg}}">{{r.now}}</span>
+      </span>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #98A2B3; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M9 5l7 7-7 7"></path></svg>
+    </button>
+  </sc-for>
 </div>
 </sc-if>
 
@@ -290,12 +310,6 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     </div>
     <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
       <sc-for list="{{durOpts}}" as="o" hint-placeholder-count="5"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 13px; border-radius: 10px; min-height: 44px; padding: 0 2px">{{o.t}}</button></sc-for>
-    </div>
-  </div>
-  <div class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 10px">
-    <div class="label">อยากได้แบบไหน <span style="font-weight: 500; color: #667085">(เฉพาะครั้งนี้)</span></div>
-    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
-      <sc-for list="{{planPriOpts}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 14px; border-radius: 999px; min-height: 44px">{{o.label}}</button></sc-for>
     </div>
   </div>
   <button type="button" onClick="{{find}}" disabled="{{findOff}}" class="btn-primary">ดูที่จอด</button>
@@ -441,12 +455,12 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
       <span style="font-size: 12px; font-weight: 600; background: #EEF2F7; color: #475467; border-radius: 999px; padding: 3px 10px">{{detail.walkLabel}}</span>
     </div>
     <sc-if value="{{detail.hasStNote}}" hint-placeholder-val="{{ false }}"><div style="font-size: 13px; font-weight: 600; color: #9E2A4D">↑ {{detail.stNote}}</div></sc-if>
-    <sc-if value="{{detail.hasBestTime}}" hint-placeholder-val="{{ true }}"><div style="font-size: 13px; font-weight: 600; color: #1F5BB8">⏱ {{detail.bestTime}}</div></sc-if>
+    <sc-if value="{{detail.hasPlan}}" hint-placeholder-val="{{ true }}"><sc-if value="{{detail.hasBestTime}}" hint-placeholder-val="{{ true }}"><div style="font-size: 13px; font-weight: 600; color: #1F5BB8">⏱ {{detail.bestTime}}</div></sc-if></sc-if>
     <sc-if value="{{detail.hasFallback}}" hint-placeholder-val="{{ true }}"><div style="font-size: 13px; color: #475467">{{detail.fallback}}</div></sc-if>
   </div>
   <div style="display: flex; flex-direction: column; gap: 2px; padding: 0 4px">
-    <span style="font-size: 14px; color: #475467">ค่าใช้จ่ายโดยประมาณ ({{hours}} ชม.)</span>
-    <span class="disp" style="font-weight: 700; font-size: 34px; color: #1D2939">{{detail.costLabel}}</span>
+    <sc-if value="{{detail.hasPlan}}" hint-placeholder-val="{{ true }}"><span style="font-size: 14px; color: #475467">ค่าใช้จ่ายโดยประมาณ ({{detail.stayLabel}})</span></sc-if>
+    <sc-if value="{{detail.hasPlan}}" hint-placeholder-val="{{ true }}"><span class="disp" style="font-weight: 700; font-size: 34px; color: #1D2939">{{detail.costLabel}}</span></sc-if>
     <span style="font-size: 13px; color: #475467">อัตรา: {{detail.priceText}}</span>
     
     
@@ -467,7 +481,11 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     <button type="button" onClick="{{detailReport}}" class="minibtn" style="min-height: 40px">แจ้งข้อมูลผิด</button>
     <button type="button" onClick="{{goHelp}}" class="minibtn" style="min-height: 40px; color: #2F6BD0; border-color: #2F6BD0">ช่วยเหลือ</button>
   </div>
+  <sc-if value="{{detail.hasPlan}}" hint-placeholder-val="{{ true }}">
   <a href="{{detail.mapsUrl}}" target="_blank" rel="noopener" onClick="{{detail.nav}}" class="navbtn-primary"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 11l18-8-8 18-2-8z"></path></svg>นำทางด้วย Google Maps</a>
+  <button type="button" onClick="{{detail.others}}" class="btn-outline">ดูลานอื่นในเวลานี้</button>
+  </sc-if>
+  <sc-if value="{{detail.noPlan}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{detail.planHere}}" class="btn-primary">วางแผนจอดที่นี่</button></sc-if>
 </div>
 </sc-if>
 
@@ -1170,6 +1188,14 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <div style="font-size: 14px; line-height: 1.6; color: #475467">{{favSheet.label}} · {{favSheet.place}} จะหายจากหน้าแรกและการแจ้งเตือน</div>
   <button type="button" onClick="{{favSheet.del}}" class="btn-primary" style="background: #B42318">ลบ</button>
   <button type="button" onClick="{{favSheet.keep}}" class="btn-text" style="color: #475467; font-size: 14px">ยกเลิก</button>
+</div></div></sc-if>
+<sc-if value="{{home.recs.sheet}}" hint-placeholder-val="{{ false }}"><div class="sheetbg"><div class="sheet" role="dialog" aria-label="อยากได้ที่จอดแบบไหน">
+  <div class="disp" style="font-weight: 700; font-size: 18px; color: #1D2939">อยากได้ที่จอดแบบไหน</div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{home.recs.opts}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 14px; border-radius: 999px; min-height: 44px">{{o.label}}</button></sc-for>
+  </div>
+  <span style="font-size: 12px; color: #667085">ใช้เป็นค่าเริ่มต้นเมื่อสถานที่โปรดไม่ได้ตั้งไว้</span>
+  <button type="button" onClick="{{home.recs.close}}" class="btn-text" style="color: #475467">ปิด</button>
 </div></div></sc-if>
 <sc-if value="{{pastWarn}}" hint-placeholder-val="{{ false }}"><div class="sheetbg" style="z-index: 35"><div class="sheet" role="dialog" aria-label="เวลานี้ผ่านไปแล้ว">
   <div class="disp" style="font-weight: 700; font-size: 18px; color: #1D2939">เวลานี้ผ่านไปแล้ว เปลี่ยนเป็นพรุ่งนี้?</div>

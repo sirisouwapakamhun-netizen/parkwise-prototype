@@ -172,7 +172,7 @@ var Cloud = (function () {
       onboarded: !!(prof && prof.onboarded), pwSet: !!settings.pwSet,
       phone: (prof && prof.phone) || "", viaPhone: /@phone\.parkwise\.local$/.test(email),
       activeTrip: (prof && prof.active_trip) || null,
-      lastDuration: prof && prof.last_duration != null ? prof.last_duration : 3, lastPlan: (prof && prof.last_plan) || null,
+      lastDuration: prof && prof.last_duration != null ? prof.last_duration : 3,
       viaGoogle: providers.indexOf("google") !== -1, hasPassword: providers.indexOf("email") !== -1,
       prefs: { sort: FROM_PREF[prof && prof.preference] || "money", notif: settings.notif || {} },
       plus: until && until > now ? Object.assign({ plan: "monthly", method: "card", startedAt: Date.now(), trialEnds: until.getTime() }, settings.plus || {}) : null,
@@ -205,7 +205,7 @@ var Cloud = (function () {
         settings: { notif: a.prefs.notif || {}, plus: a.plus || null, pwSet: !!a.pwSet },
         plus_until: plusUntil(a.plus), notif_permission_asked: !!a.notifAsked, setup_done: !!a.setupDone,
         onboarded: !!a.onboarded, active_trip: a.activeTrip || null,
-        last_duration: a.lastDuration != null ? a.lastDuration : 3, last_plan: a.lastPlan || null
+        last_duration: a.lastDuration != null ? a.lastDuration : 3
       },
       favs: favs
     };
@@ -607,7 +607,7 @@ var Component = (function () {
       const PRI = [{ k: "money", label: "ถูกสุด", short: "ถูกสุด" }, { k: "walk", label: "เดินน้อยสุด", short: "เดินน้อยสุด" }, { k: "avail", label: "ว่างสุด", short: "ว่างสุด" }];
       const priK = PRI.some((p) => p.k === pri) ? pri : "money";
       const priLabel = PRI.find((p) => p.k === priK).label;
-      const profSort = acct && PRI.some((p) => p.k === acct.prefs.sort) ? acct.prefs.sort : "money";
+      const profSort = acct ? (PRI.some((p) => p.k === acct.prefs.sort) ? acct.prefs.sort : "money") : PRI.some((p) => p.k === Store.db.guestSort) ? Store.db.guestSort : "money";
       const profLabel = PRI.find((p) => p.k === profSort).label;
       const LOTS = D.lots;
       const PLACES = D.places;
@@ -1165,25 +1165,71 @@ var Component = (function () {
       };
 
 
-      // ===== 2. การ์ด "แผนล่าสุด" (profiles.last_plan · โหมดดูก่อนเก็บในเครื่อง) · เวลาผ่านไปแล้ว = ไม่แสดง
-      const LPn = acct ? acct.lastPlan : Store.db.lastPlan || null;
-      const lpDate = LPn && /^\d{4}-\d{2}-\d{2}$/.test(LPn.date || "") ? new Date(+LPn.date.slice(0, 4), +LPn.date.slice(5, 7) - 1, +LPn.date.slice(8, 10)) : null;
-      let homePlan = null;
-      if (lpDate && lpDate.getTime() + LPn.m * 60000 > Date.now()) {
-        const dd = Math.round((lpDate - T0) / 864e5);
-        const pLots = lotsFor(lpDate, LPn.m / 60, LPn.hours || 3, !!LPn.allDay);
-        const pAi = aiScore(pLots), PL = pAi ? PW.LEVELS[pAi.pick.st.idx] : null;
-        const planState = { dest: LPn.dest, q: LPn.dest, dayOffset: dd, arrH: LPn.m / 60, hours: LPn.hours || 3, allDay: !!LPn.allDay, timeChosen: true, timeFav: false, dayPicker: false, pastWarn: false };
-        homePlan = {
-          line: LPn.dest + " · " + (relWord(dd) || PW.thDate(lpDate)) + " ถึง " + PW.minToStr(LPn.m) + " · จอด " + (LPn.allDay ? "ทั้งวัน" : (LPn.hours || 3) + " ชม."),
-          hasAi: !!pAi, aiName: pAi ? pAi.pick.name : "", aiSt: pAi ? PL.icon + " " + PL.word : "", aiBg: pAi ? PL.bg : "", aiFg: pAi ? PL.fg : "",
-          aiMeta: pAi ? PW.money(pAi.pick.cost) + (pAi.pick.cost == null ? "" : " / " + pAi.pick.stay.h + " ชม.") + " · " + walkText(pAi.pick) : "",
-          all: () => set(ext(planState, { screen: "compare", planReady: true, pri: LPn.pri || null })),
-          edit: () => set(ext(planState, { screen: "plan", planReady: false, planPri: LPn.pri || profSort, customTime: !quickMatch(LPn.m, dd) }))
-        };
-      }
 
-      home.plan = homePlan; home.hasPlan = !!homePlan;
+      // ===== 2. "ที่จอดแนะนำ" บนหน้าแรก — ไม่ใช้เวลาที่จะไป (แอปไม่เดาเวลาเอง) =====
+      // ถูกสุด = ค่าจอดชั่วโมงแรก (ฟรีก่อน) → เวลาเดิน · เดินน้อยสุด = เวลาเดินถึง มธ. · ว่างสุด = ความหนาแน่นเฉลี่ยช่วงที่ลานเปิด ทุกวันในสัปดาห์
+      // บรรทัด "ตอนนี้" คิดจากเวลาปัจจุบันจริง · ลานที่ปิดทั้งวันวันนี้ (ปฏิทินปิดพื้นที่) / ไม่เปิดให้บุคคลทั่วไป อยู่ท้าย ไม่ได้ป้ายแนะนำ
+      const nowHf = nowMin / 60;
+      const firstHr = (l) => PW.cost(l, 1);
+      const avgDensity = (l) => {
+        let sum = 0, n = 0;
+        for (let k = 0; k < 7; k++) {
+          const d = PW.addDays(T0, k), r = PW.hoursRange(l, d);
+          PW.HOURS.forEach((h) => { if (r && (h * 60 < r[0] || h * 60 >= r[1])) return; sum += PW.densityAt(l, d, h); n++; });
+        }
+        return n ? sum / n : 100;
+      };
+      const closedAllToday = (l) => {
+        const r = PW.hoursRange(l, T0);
+        if (!r) return false;
+        const hs = PW.HOURS.filter((h) => h * 60 >= r[0] && h * 60 < r[1]);
+        return hs.length > 0 && hs.every((h) => { const st = lotStatus(l, T0, h); return st.closed && !!st.closure; });
+      };
+      const recCmp = {
+        money: (a, b) => (costKey(firstHr(a)) - costKey(firstHr(b))) || (a.walk.minutes - b.walk.minutes),
+        walk: (a, b) => (a.walk.minutes - b.walk.minutes) || (costKey(firstHr(a)) - costKey(firstHr(b))),
+        avail: (a, b) => (a.avgD - b.avgD) || (a.walk.minutes - b.walk.minutes)
+      };
+      const nowLine = (l) => {
+        const st = lotStatus(l, T0, nowHf), r = PW.hoursRange(l, T0);
+        if (l.access.value !== "public") return "ตอนนี้: " + st.short;
+        if (st.closed) {
+          let reopen = st.closure ? st.closure.end : null;
+          if (!reopen) { const nx = PW.HOURS.find((h) => h > nowHf && !lotStatus(l, T0, h).closed); if (nx != null) reopen = PW.hhmm(nx); }
+          if (!reopen) { const r1 = PW.hoursRange(l, PW.addDays(T0, 1)); return "ตอนนี้: ⛔ ปิด" + (r1 ? " (เปิดพรุ่งนี้ " + PW.minToStr(r1[0]) + ")" : ""); }
+          return "ตอนนี้: ⛔ ปิด (เปิด " + reopen + ")";
+        }
+        const L = PW.LEVELS[st.idx];
+        return "ตอนนี้: " + L.icon + " " + L.word + " · " + (r && !(r[0] === 0 && r[1] === 1440) ? "เปิดถึง " + PW.minToStr(r[1]) : "เปิด 24 ชม.");
+      };
+      const usualWord = (v) => (v < 40 ? "ปกติค่อนข้างว่าง" : v < 70 ? "ปกติปานกลาง" : "ปกติค่อนข้างแน่น");
+      const priceWord = (c) => (c == null ? "ไม่ทราบราคา" : c === 0 ? "จอดฟรี" : "฿" + c + "/ชม.");
+      const walkWord = (l) => (l.walk.minutes === 0 ? "อยู่ใน มธ." : "เดิน " + l.walk.minutes + " นาที");
+      const recAll = LOTS.map((l) => ext(l, { down: closedAllToday(l) || l.access.value !== "public", avgD: avgDensity(l) }))
+        .sort((a, b) => ((a.down ? 1 : 0) - (b.down ? 1 : 0)) || recCmp[profSort](a, b))
+        .map((l, i) => {
+          const main = profSort === "money" ? priceWord(firstHr(l)) : profSort === "walk" ? walkWord(l) : usualWord(l.avgD);
+          const rest = [priceWord(firstHr(l)), walkWord(l), usualWord(l.avgD)].filter((x) => x !== main).join(" · ");
+          const st = lotStatus(l, T0, nowHf);
+          return {
+            id: l.id, name: l.name, main: main, rest: rest, now: nowLine(l),
+            nowFg: st.closed ? "#9E2A4D" : "#475467",
+            hasTag: i === 0 && !l.down, border: i === 0 && !l.down ? "2px solid #3F7FE0" : "1px solid #E4E9F2",
+            open: () => set({ screen: "detail", detailId: l.id, planReady: false, dayOffset: 0, arrH: nowHf, picker: null })
+          };
+        });
+      const recs = {
+        title: "ที่จอดแนะนำ · เน้น" + profLabel, top: recAll.slice(0, 3), all: recAll,
+        goAll: () => set({ screen: "recAll" }),
+        change: () => set({ prefSheet: true }),
+        sheet: !!s.prefSheet,
+        opts: PRI.map((p) => ext(p, this.chip(p.k === profSort), { pick: () => {
+          if (acct) { acct.prefs.sort = p.k; } else Store.db.guestSort = p.k;
+          Store.save(); set({ prefSheet: false, pri: null });
+        } })),
+        close: () => set({ prefSheet: false })
+      };
+      home.recs = recs;
 
       // ===== 3. สถานที่โปรด (ฟรี ไม่จำกัด): ค้นหา → เลือกสถานที่ → sheet "บันทึกเป็นสถานที่โปรด" =====
       // เก็บแค่ ชื่อเรียก + เวลาที่ต้องไปถึง (ไม่บังคับ) · ไม่ตั้งเวลา = ใช้ตอนนี้ + 30 นาที
@@ -1628,8 +1674,8 @@ var Component = (function () {
       // แอปไม่เดาเวลาเอง: เปิดจากผลค้นหา = ยังไม่เลือกเวลา · เปิดจากสถานที่โปรดที่ตั้งเวลา = เติมเวลานั้น (วันนี้ถ้ายังไม่เลย ไม่งั้นพรุ่งนี้)
       const openPlanFor = (name, fav) => {
         const f = fav || favs.find((x) => x.place === name && (favTimeOn(x, T0) || favTimeOn(x, PW.addDays(T0, 1)))) || favs.find((x) => x.place === name) || null;
-        const base = { dest: name, q: name, screen: "plan", dayPicker: false, pastWarn: false, picker: null, planReady: false,
-          planPri: (f && f.pref) || profSort, hours: hours, allDay: allDay };
+        const base = { dest: name, q: name, screen: "plan", dayPicker: false, pastWarn: false, picker: null, planReady: false, planLot: null,
+          planPri: (fav && fav.pref) || profSort, hours: hours, allDay: allDay };
         const t0 = f ? favTimeOn(f, T0) : null, t1 = f ? favTimeOn(f, PW.addDays(T0, 1)) : null;
         if (!t0 && !t1) return set(ext(base, { dayOffset: 0, timeChosen: false, timeFav: false, customTime: false }));
         let d = 0, t = t0;
@@ -1672,7 +1718,7 @@ var Component = (function () {
         isLogin: screen === "login", isHome: screen === "home", isSearch: screen === "search", isPlan: screen === "plan",
         isMap: screen === "map", isCompare: screen === "compare", isDetail: screen === "detail", isSimulate: screen === "simulate",
         isAvail: screen === "avail", isHistory: screen === "history", isProfile: screen === "profile", isNotif: screen === "notif",
-        isSettings: screen === "settings", isEmpty: screen === "empty",
+        isSettings: screen === "settings", isEmpty: screen === "empty", isRecAll: screen === "recAll",
         isPerm: screen === "perm", isAnn: screen === "ann", isLock: screen === "lock", isNotifSettings: screen === "notifSettings", isHelp: screen === "help",
         isHList: htab === "list", isHMonth: htab === "month",
         showNav: ["home", "history", "profile", "notif", "settings"].indexOf(screen) !== -1,
@@ -1766,27 +1812,33 @@ var Component = (function () {
         // แถบเวลาบนหน้าผล · กด "เปลี่ยน" → หน้า "ไปเมื่อไหร่?" พร้อมค่าปัจจุบัน
         timeBar: {
           text: "🕐 " + dayWord + " · ถึง " + arr + " · จอด " + (allDay ? "ทั้งวัน" : hours + " ชม."),
-          change: () => set({ screen: "plan", dayPicker: false, timeChosen: true, timeFav: false, pastWarn: false, planPri: priK, customTime: !quickMatch(arrM, dayOffset) })
+          change: () => set({ screen: "plan", dayPicker: false, timeChosen: true, timeFav: false, pastWarn: false, planPri: priK, planLot: null, customTime: !quickMatch(arrM, dayOffset) })
         },
         dec: () => set({ hours: Math.max(1, hours - 1), allDay: false }), inc: () => set({ hours: Math.min(12, hours + 1), allDay: false }),
         // โปรไฟล์: ค่าเริ่มต้นของการเรียง (บันทึกในบัญชี) · หน้าเปรียบเทียบ: เปลี่ยนชั่วคราว
         priOpts: PRI.map((p) => ext(p, this.chip(p.k === profSort), { pick: () => { if (acct) { acct.prefs.sort = p.k; Store.save(); } set({ pri: null }); } })),
         sortOpts: PRI.map((p) => ext(p, this.chip(p.k === priK), { pick: () => set({ pri: p.k }) })),
         aiCard: aiCard, hasAiCard: !!aiCard,
-        // ดูที่จอด: จำระยะเวลาจอด (profiles.last_duration) และแผนล่าสุด (profiles.last_plan)
+        // ดูที่จอด: จำระยะเวลาจอด (profiles.last_duration)
         find: () => {
           if (!timeChosen) return;
           if (isPast(dayOffset, arrM)) return set({ pastWarn: true });
           if (!known(dest)) return set({ screen: "empty" });
-          const plan = { dest: destLabel, date: date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate()), m: arrM, hours: hours, allDay: allDay, pri: planPri };
           const holder = acct || Store.db;
-          holder.lastPlan = plan; holder.lastDuration = allDay ? 0 : hours; Store.save();
+          holder.lastDuration = allDay ? 0 : hours; Store.save();
+          // เปิดมาจาก "วางแผนจอดที่นี่" (หน้ารายละเอียดลาน) → กลับไปที่ลานนั้น ณ เวลาที่เลือก
+          if (s.planLot) return set({ screen: "detail", detailId: s.planLot, planReady: true, pri: planPri, hours: hours, allDay: allDay, dayPicker: false });
           this.navBackTo("compare", { planReady: true, pri: planPri, hours: hours, allDay: allDay, dayPicker: false }); // มาจากหน้าผล → กลับไปด้วยค่าใหม่
         },
         retryTime: () => this.navBackTo("plan", {}),
         destMap: destMap, best: bestD, scored: scored, lotCount: scored.length, pins: pins,
         detail: ext(dl, {
-          stBig: dl.st.closed ? dl.st.text : dLevel.icon + " " + dLevel.word + " · " + dayWord + " " + arr,
+          stBig: s.planReady ? (dl.st.closed ? dl.st.text : dLevel.icon + " " + dLevel.word + " · " + dayWord + " " + arr) : nowLine(dl),
+          hasPlan: !!s.planReady, noPlan: !s.planReady,
+          stayLabel: allDay ? "ทั้งวัน" : (dl.stay ? dl.stay.h : hours) + " ชม.",
+          planHere: () => set({ screen: "plan", dest: "มธ. ท่าพระจันทร์", q: "มธ. ท่าพระจันทร์", planLot: dl.id, planReady: false, timeChosen: false, timeFav: false,
+            customTime: false, dayOffset: 0, dayPicker: false, pastWarn: false, picker: null, planPri: profSort, hours: hours, allDay: allDay }),
+          others: () => set({ screen: "compare", planReady: true }),
           userReport: Cloud.reportLine(dl.id), hasUserReport: !!Cloud.reportLine(dl.id),
           hoursToday: PW.hoursText(dl, date),
           priceText: dl.price.text, priceNote: dl.price.note || "",
