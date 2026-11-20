@@ -159,6 +159,9 @@ alter table public.status_reports  enable row level security;
 
 -- ผู้ไม่ได้ล็อกอิน (anon) แตะตารางไม่ได้เลย
 revoke all on public.profiles, public.favorites, public.parking_history, public.status_reports from anon;
+-- ผู้ล็อกอิน: ให้สิทธิ์ตารางชัด ๆ (โปรเจกต์ที่ปิด "expose new tables" จะไม่ให้สิทธิ์อัตโนมัติ) · แถวไหนเห็นได้ ควบคุมด้วย RLS ด้านล่าง
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.favorites, public.parking_history to authenticated;
 
 -- profiles: เฉพาะของตัวเอง
 drop policy if exists "profiles: own select" on public.profiles;
