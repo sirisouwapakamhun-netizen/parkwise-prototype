@@ -17,7 +17,7 @@ begin
   -- โปรไฟล์ (trigger สร้างแถวให้แล้วตอนสร้าง user)
   insert into public.profiles (id) values (uid) on conflict (id) do nothing;
   update public.profiles
-     set nickname = 'น้องพาร์ค', preference = 'cheapest', setup_done = true,
+     set nickname = 'น้องพาร์ค', preference = 'cheapest', setup_done = true, onboarded = true, active_trip = null,
          notif_permission_asked = true, plus_until = null, settings = '{}'::jsonb
    where id = uid;
 

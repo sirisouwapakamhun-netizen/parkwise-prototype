@@ -125,6 +125,12 @@ var Cloud = (function () {
     var m = String((e && e.message) || ""), code = String((e && e.code) || ""), st = e && e.status;
     if (!e || m === "timeout" || /fetch|network|load failed/i.test(m) || (e && e.name === "AuthRetryableFetchError")) return NET;
     if (/report_rate_limited/.test(m)) return "รายงานลานนี้ได้ 1 ครั้งต่อ 10 นาที";
+    if (code === "exists") return "มีบัญชีนี้แล้ว";
+    if (code === "rate_limited") return "สมัครหรือขอตั้งรหัสบ่อยเกินไป รอ 1 ชั่วโมงแล้วลองใหม่";
+    if (code === "not_found") return "ไม่พบบัญชีของเบอร์นี้ ตรวจเบอร์อีกครั้ง หรือสมัครสมาชิก";
+    if (code === "demo_account") return "บัญชีเดโมตั้งรหัสใหม่ไม่ได้";
+    if (code === "bad_otp") return "รหัสไม่ถูกต้องหรือหมดอายุ ลองอีกครั้ง";
+    if (code === "server_not_configured" || code === "upstream_error" || code === "create_failed") return "ระบบยังสมัครด้วยเบอร์ไม่ได้ตอนนี้ ลองอีกครั้ง";
     if (code === "invalid_credentials" || /invalid login credentials/i.test(m)) return "อีเมลหรือรหัสผ่านไม่ถูกต้อง ลองอีกครั้งหรือกด “ลืมรหัสผ่าน?”";
     if (code === "email_not_confirmed" || /email not confirmed/i.test(m)) return "ยังไม่ได้ยืนยันอีเมล กด “สมัครสมาชิก” ด้วยอีเมลนี้เพื่อรับรหัสยืนยันอีกครั้ง";
     if (st === 429 || /rate.?limit|security purposes|too many/i.test(m + " " + code)) return "ส่งรหัสบ่อยเกินไป รอสักครู่แล้วลองใหม่";
@@ -163,13 +169,17 @@ var Cloud = (function () {
       uid: user.id, id: email, email: email, demo: email === Store.DEMO_ID,
       nickname: (prof && prof.nickname) || "", picture: (prof && prof.avatar_url) || "",
       setupDone: !!(prof && prof.setup_done), notifAsked: !!(prof && prof.notif_permission_asked),
+      onboarded: !!(prof && prof.onboarded), pwSet: !!settings.pwSet,
+      phone: (prof && prof.phone) || "", viaPhone: /@phone\.parkwise\.local$/.test(email),
+      activeTrip: (prof && prof.active_trip) || null,
       viaGoogle: providers.indexOf("google") !== -1, hasPassword: providers.indexOf("email") !== -1,
-      prefs: { sort: FROM_PREF[prof && prof.preference] || "money", notif: settings.notif || {}, travelMin: settings.travelMin || 30 },
+      prefs: { sort: FROM_PREF[prof && prof.preference] || "money", notif: settings.notif || {} },
       plus: until && until > now ? Object.assign({ plan: "monthly", method: "card", startedAt: Date.now(), trialEnds: until.getTime() }, settings.plus || {}) : null,
       favorites: favRows.map(function (r) {
         var f = { id: r.id, place: r.place_name, label: r.label || "", time: r.arrive_time ? String(r.arrive_time).slice(0, 5) : null };
         if (r.weekly) f.weekly = r.weekly;
         if (r.regular_lot) f.regularLot = r.regular_lot;
+        if (r.travel_minutes) f.travelMinutes = r.travel_minutes;
         return f;
       }),
       trips: histRows.filter(function (r) { return monthKey(new Date(r.started_at)) === cur; }).map(function (r) { return tripOf(r, now); }),
@@ -185,13 +195,14 @@ var Cloud = (function () {
   function rowsOf(a) {
     var favs = {};
     a.favorites.forEach(function (f) {
-      favs[f.id] = { place_name: f.place, label: f.label || null, arrive_time: f.time || null, weekly: f.weekly && Object.keys(f.weekly).length ? f.weekly : null, regular_lot: f.regularLot || null };
+      favs[f.id] = { place_name: f.place, label: f.label || null, arrive_time: f.time || null, weekly: f.weekly && Object.keys(f.weekly).length ? f.weekly : null, regular_lot: f.regularLot || null, travel_minutes: f.travelMinutes || null };
     });
     return {
       profile: {
         nickname: a.nickname || null, preference: TO_PREF[a.prefs.sort] || "cheapest",
-        settings: { notif: a.prefs.notif || {}, travelMin: a.prefs.travelMin || 30, plus: a.plus || null },
-        plus_until: plusUntil(a.plus), notif_permission_asked: !!a.notifAsked, setup_done: !!a.setupDone
+        settings: { notif: a.prefs.notif || {}, plus: a.plus || null, pwSet: !!a.pwSet },
+        plus_until: plusUntil(a.plus), notif_permission_asked: !!a.notifAsked, setup_done: !!a.setupDone,
+        onboarded: !!a.onboarded, active_trip: a.activeTrip || null
       },
       favs: favs
     };
@@ -206,7 +217,7 @@ var Cloud = (function () {
     var now = rowsOf(a);
     if (J(now.profile) !== J(snap.profile)) {
       await call(sb.from("profiles").update(now.profile).eq("id", a.uid));
-      snap.profile = now.profile;
+      snap.profile = JSON.parse(J(now.profile)); // เก็บสำเนา (ไม่ใช่ตัวเดียวกับในแอป) เพื่อให้เห็นการแก้ในที่เดิมครั้งต่อไป
     }
     var ids = Object.keys(now.favs);
     for (var i = 0; i < ids.length; i++) {
@@ -214,7 +225,7 @@ var Cloud = (function () {
       if (!snap.favs[id]) await call(sb.from("favorites").insert(Object.assign({ id: id, user_id: a.uid }, row)));
       else if (J(row) !== J(snap.favs[id])) await call(sb.from("favorites").update(row).eq("id", id));
       else continue;
-      snap.favs[id] = row;
+      snap.favs[id] = JSON.parse(J(row));
     }
     var gone = Object.keys(snap.favs).filter(function (id) { return !now.favs[id]; });
     for (var g = 0; g < gone.length; g++) { await call(sb.from("favorites").delete().eq("id", gone[g])); delete snap.favs[gone[g]]; }
@@ -240,9 +251,9 @@ var Cloud = (function () {
   function reportLine(lotId) {
     var r = reports[lotId];
     if (!r || !REPORT[r.status]) return "";
-    var mins = Math.max(1, Math.round((Date.now() - r.at) / 60000));
+    var mins = Math.floor((Date.now() - r.at) / 60000);
     if (mins > 90) return "";
-    return REPORT[r.status].icon + " มีผู้ใช้รายงานว่า" + REPORT[r.status].word + " · " + mins + " นาทีที่แล้ว";
+    return REPORT[r.status].icon + " มีผู้ใช้รายงานว่า" + REPORT[r.status].word + " · " + (mins < 1 ? "เมื่อสักครู่" : mins + " นาทีที่แล้ว");
   }
 
   function takeUrlError() {
@@ -276,7 +287,18 @@ var Cloud = (function () {
     setPassword: async function (pw) { var d = await call(sb.auth.updateUser({ password: pw })); return d.user; },
     google: function () { return call(sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } })); },
     signOut: async function () { setCurrent(null); if (sb) { try { await timeout(sb.auth.signOut({ scope: "local" }), 5000); } catch (e) {} } },
-    report: function (lotId, status) { return call(sb.from("status_reports").insert({ lot_id: lotId, status: status })); },
+    report: async function (lotId, status) {
+      await call(sb.from("status_reports").insert({ lot_id: lotId, status: status }));
+      reports[lotId] = { status: status, at: Date.now() };
+    },
+    // เบอร์โทร (จำลอง OTP): สมัคร / ตั้งรหัสใหม่ ผ่าน Vercel Function · เข้าสู่ระบบด้วยอีเมลแทนของเบอร์
+    phoneEmail: function (p) { return "66" + p.slice(1) + "@phone.parkwise.local"; },
+    phoneApi: async function (path, body) {
+      var r = await timeout(fetch("/api/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+      var j = {}; try { j = await r.json(); } catch (e) {}
+      if (!r.ok) { var e2 = new Error(j.error || "failed"); e2.status = r.status; e2.code = j.error; throw e2; }
+      return j;
+    },
     loadReports: loadReports,
     // ลบบัญชี: Vercel Function ตรวจ token ของผู้ใช้ แล้วลบด้วย service_role key ฝั่งเซิร์ฟเวอร์
     deleteAccount: async function () {
@@ -298,11 +320,19 @@ var Store = (function () {
   delete db.session; delete db.accounts;
   var acct = null;                 // บัญชีที่เข้าอยู่ (โหลดจาก Supabase)
   // ตรวจรูปแบบอีเมล → { id, kind } หรือ { err }
-  function parseId(raw) {
+  function parseId(raw, kind) {
     var v = (raw || "").trim();
+    if (kind === "phone") {
+      var d = v.replace(/[\s-]/g, "");
+      if (!d) return { err: "กรุณากรอกเบอร์โทร" };
+      if (/^\+66\d{9}$/.test(d)) d = "0" + d.slice(3);
+      return /^0[689]\d{8}$/.test(d) ? { id: d, kind: "phone" } : { err: "เบอร์มือถือต้องมี 10 หลัก ขึ้นต้นด้วย 06 08 หรือ 09" };
+    }
     if (!v) return { err: "กรุณากรอกอีเมล" };
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? { id: v.toLowerCase(), kind: "email" } : { err: "รูปแบบอีเมลไม่ถูกต้อง เช่น name@example.com" };
   }
+  // แสดงเบอร์แบบ 081-234-5678 · อีเมลแสดงตามเดิม
+  function display(id) { return /^\d{10}$/.test(id) ? id.slice(0, 3) + "-" + id.slice(3, 6) + "-" + id.slice(6) : id; }
   function notifsOf(uid) {
     var n = read(NKEY + uid);
     return Array.isArray(n) ? n : [];
@@ -312,7 +342,7 @@ var Store = (function () {
     if (acct) { write(NKEY + acct.uid, acct.notifs || []); Cloud.sync(acct); }
   }
   return {
-    db: db, save: save, parseId: parseId, display: function (id) { return id; }, DEMO_ID: DEMO_ID, notifsOf: notifsOf,
+    db: db, save: save, parseId: parseId, display: display, DEMO_ID: DEMO_ID, notifsOf: notifsOf,
     user: function () { return acct; },
     setUser: function (a) { acct = a; Cloud.setCurrent(a); },
     signOut: function () { acct = null; Cloud.setCurrent(null); db.guest = false; write(KEY, db); },
@@ -391,15 +421,16 @@ function bestTime(lot, date, refH) {
     var nxt = H.filter(function (h) { return h > refH && !st[h].closed; })[0];
     return nxt ? "เปิดอีกครั้ง " + PW.hhmm(nxt) : "";
   }
-  var b = bestHour(st, refH);
+  // ไม่ต้องรู้เวลาเดินทาง: บอกว่า "ควรถึงลานก่อนกี่โมง" (คำนวณจากความหนาแน่นรายชั่วโมงใน data.js ของวันที่เลือก)
+  var b = bestHour(st, refH), who = "ควรถึง " + lot.name + " ก่อน ";
   if (st[b].idx >= cur.idx) {
     // เวลาที่เลือกอยู่ในระดับดีที่สุดของวันแล้ว → บอกว่าดีถึงเมื่อไร
     var onset = H.filter(function (h) { return h > refH && (st[h].closed || st[h].idx > cur.idx); })[0];
     if (!onset) return cur.idx === 0 ? "น่าจะว่างไปจนปิด" : "ช่วงนี้" + L(refH).word + " ซึ่งดีที่สุดของวันแล้ว";
-    return "ไปก่อน " + PW.minToStr(onset * 60 - 30) + " " + L(refH).word + " · หลัง " + PW.hhmm(onset) + (st[onset].closed ? " ปิด" : " เริ่มแน่น");
+    return who + PW.minToStr(onset * 60 - 30) + " " + L(refH).word + " · หลัง " + PW.hhmm(onset) + (st[onset].closed ? " ปิด" : " เริ่มแน่น");
   }
-  if (b < refH) return "ไปก่อน " + PW.minToStr((b + 1) * 60 - 30) + " " + L(b).icon + " " + L(b).word + " · หลัง " + PW.hhmm(b + 1) + " แน่นขึ้น";
-  return "ช่วงนี้" + L(refH).word + " · หลัง " + PW.hhmm(b) + " เบาลงเป็น " + L(b).icon + " " + L(b).word;
+  if (b < refH) return who + PW.minToStr((b + 1) * 60 - 30) + " " + L(b).word + " · หลัง " + PW.hhmm(b + 1) + " เริ่มแน่น";
+  return "ช่วงนี้" + L(refH).word + " · หลัง " + PW.hhmm(b) + " เริ่มเบาลง";
 }
 
 /* ---------- Component หลัก ---------- */
@@ -421,6 +452,7 @@ var Component = (function () {
     _navTo(cur, target) {
       var st = this._stk();
       if (target === "home" || target === "login") { st.length = 0; return; } // หน้าแรก / ออกจากระบบ = จุดเริ่มต้นใหม่
+      if (cur.screen === "loading" || cur.screen === "offline") return;
       if (AUTH_SCREENS[cur.screen] && !AUTH_SCREENS[target]) {
         // เข้าระบบเสร็จ → ตัดหน้าขั้นเข้าใช้งานทิ้ง แล้วกลับไปหน้าที่กดค้างไว้ (ถ้าตรงกับหน้าบนสุดของ stack = กลับมา ไม่ต้อง push)
         while (st.length && AUTH_SCREENS[st[st.length - 1].screen]) st.pop();
@@ -458,8 +490,10 @@ var Component = (function () {
     async enter(user) {
       const a = await Cloud.load(user, Store.notifsOf(user.id));
       // บัญชีเดโม: การ์ด "ถึงแล้วใช่ไหม?" ตัวอย่าง 1 ใบ (การ์ดเก็บในเครื่อง)
-      if (a.demo && !a.notifs.length) a.notifs.push({ id: "ndemo", lotId: "wat-mahathat", lotName: "วัดมหาธาตุ", sendAt: Date.now() - 20 * 60000, answered: null });
-      Store.setUser(a); Store.db.guest = false; Store.save();
+      Store.setUser(a); Store.db.guest = false;
+      const live = a.activeTrip && Date.now() - a.activeTrip.startedAt < 3 * 3600e3;
+      if (a.demo && !live) a.activeTrip = { id: "tdemo-" + Date.now(), lotId: "wat-mahathat", lotName: "วัดมหาธาตุ", altId: "tha-maharaj", altName: "ท่ามหาราช", startedAt: Date.now() - 40 * 60000, sendAt: Date.now() - 20 * 60000, answered: null };
+      Store.save();
       return a;
     }
     async boot() {
@@ -474,11 +508,7 @@ var Component = (function () {
           let pd = null;
           try { pd = JSON.parse(sessionStorage.getItem("pw_pending") || "null"); sessionStorage.removeItem("pw_pending"); } catch (e) {}
           if (pd) this._pending = pd;
-          if (!keep) {
-            if (!a.setupDone) this._go({ screen: "setup", setupSocial: a.viaGoogle, suNick: a.nickname || a.email.split("@")[0], suSort: a.prefs.sort });
-            else if (pd && this._afterSignIn) this._afterSignIn();
-            else this._go({ screen: "home" });
-          }
+          if (!keep) { if (this._afterSignIn) this._afterSignIn(); else this._go({ screen: "home" }); }
         } else if (!keep) {
           this._go({ screen: urlErr ? "login" : Store.startScreen(), loginErr: urlErr ? "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง" : null });
         }
@@ -532,7 +562,7 @@ var Component = (function () {
       // ค่าที่ใช้ทั่วแอป: ชื่อเล่น สถานที่โปรด เวลาไปถึง ที่จอดประจำ (ถ้ายังไม่ตั้ง ใช้ค่าเริ่มต้นใน data.js)
       const U = {
         displayName: acct ? acct.nickname || "ผู้ใช้ ParkWise" : "ผู้เยี่ยมชม",
-        handle: acct ? Store.display(acct.id) : "",
+        handle: acct ? (acct.phone ? Store.display("0" + acct.phone.slice(2)) : acct.viaPhone ? "" : acct.email) : "", // ไม่แสดงอีเมลแทนของเบอร์
         favoritePlace: fav0 ? fav0.place : D.user.favoritePlace,
         favoriteLabel: fav0 ? fav0.label : D.user.favoriteLabel,
         usualTime: (fav0 && fav0.time) || "09:00",      // ใช้แนะนำที่จอดในแจ้งเตือนปิดถนน
@@ -548,7 +578,6 @@ var Component = (function () {
       const allArea = isPlus && !!NP.allArea;                 // แจ้งทุกประกาศในย่านท่าพระจันทร์ (Plus)
       const mornT = isPlus && NP.mt ? NP.mt : "06:00";        // เวลาเตือนเช้า (ฟรี = 06:00 · Plus ตั้งเองได้)
       const leaveOn = isPlus && NP.leave !== false;           // แจ้งเตือน "ออกจากบ้านกี่โมงดี" (Plus)
-      const travelMin = (acct && acct.prefs.travelMin) || 30; // เวลาเดินทางจากบ้านถึงลาน (นาที)
       const aheadDays = isPlus ? 3 : 1;                       // เตือนปิดถนนล่วงหน้า (ฟรี 1 วัน · Plus 3 วัน)
       const maxDays = isPlus ? 7 : 1;                         // เลือกวันล่วงหน้า (ฟรี ถึงพรุ่งนี้ · Plus 7 วัน)
       // จุดของ Plus ในบัญชีฟรี → sheet ชวนอัปเกรด (ปิดได้) · โหมดดูก่อน → ชวนเข้าสู่ระบบ
@@ -637,13 +666,19 @@ var Component = (function () {
 
       // ===== 6.1 รายงานสถานะผ่านแจ้งเตือน (กดนำทาง → แจ้งเตือนจำลอง "ถึงแล้วใช่ไหม?") =====
       // เวลาส่ง = ตอนกดนำทาง + เวลาเดินทางจากบ้าน + 10 นาที · ตอบได้ในหน้าแจ้งเตือนและล็อกสกรีน
-      const statusList = acct ? (acct.notifs = acct.notifs || []) : (Store.db.guestNotifs = Store.db.guestNotifs || []);
+      // การเดินทางที่กำลังไป: ผู้ล็อกอินเก็บใน profiles.active_trip (เห็นทุกเครื่อง) · โหมดดูก่อนเก็บในเครื่อง (ไม่มีการ์ดรายงาน)
+      const TRIP_TTL = 3 * 3600e3;
+      const trip = acct ? acct.activeTrip : Store.db.guestTrip || null;
       const THANKS = "ขอบคุณ ข้อมูลของคุณช่วยให้คนอื่นตัดสินใจได้ดีขึ้น";
+      const DEFAULT_TRAVEL = 20; // นาที · ใช้ตั้งเวลาการ์ด "ถึงแล้วใช่ไหม?" เมื่อสถานที่โปรดไม่ได้ใส่เวลาเดินทาง
       // ส่งรายงานขึ้น Supabase (คนอื่นเห็นแบบไม่ระบุตัวตน) แล้วโหลดรายงานล่าสุดใหม่
       const sendReport = (lotId, status) => Cloud.report(lotId, status).then(() => this.refreshReports()).catch((e) => this.flash(Cloud.errText(e)));
       // แสดงเฉพาะการ์ดที่ถึงเวลาส่งแล้ว · ตอบแล้วขึ้น "ขอบคุณที่ช่วยรายงาน" แล้วหายไปภายใน 3 วิ
       const nowMs = Date.now();
-      const statusNotifs = statusList.filter((n) => (!n.answered && n.sendAt <= nowMs) || (n.answered && nowMs - n.answeredAt < 2500)).map((n) => {
+      const tripLive = !!trip && nowMs - trip.startedAt < TRIP_TTL;
+      // แสดงเมื่อถึงเวลา (เวลาเดินทาง + 10 นาที) · ตอบแล้วขึ้น "ขอบคุณที่ช่วยรายงาน" แล้วหายใน 3 วิ · เกิน 3 ชม. ไม่ตอบ = หาย
+      const showCard = acct && tripLive && ((!trip.answered && trip.sendAt <= nowMs) || (trip.answered && nowMs - (trip.answeredAt || 0) < 2500));
+      const statusNotifs = !showCard ? [] : [trip].map((n) => {
         const d = new Date(n.sendAt);
         return {
           title: "ถึง " + n.lotName + " แล้วใช่ไหม?", body: "แตะเพื่อบอกว่าที่จอดเป็นอย่างไร",
@@ -651,9 +686,8 @@ var Component = (function () {
           thanks: !!n.answered, ask: !n.answered,
           opts: [["🟢", "ว่าง", "available"], ["🟡", "เกือบเต็ม", "almost_full"], ["🔴", "เต็ม", "full"]].map((o) => ({ icon: o[0], t: o[1], aria: o[1] + " ที่ " + n.lotName,
             pick: () => {
-              // โหมดดูก่อน: ชวนสมัคร/เข้าสู่ระบบ แล้วกลับมาส่งรายงานต่อ
-              if (!acct) return set({ guestSheet: "รายงานสถานะที่จอด", guestAction: { type: "report", lotId: n.lotId, status: o[2], notifId: n.id } });
-              n.answered = o[1]; n.answeredAt = Date.now(); Store.save(); set({ prefTick: Date.now() });
+              if (!acct || acct.activeTrip !== n) return;
+              n.answered = o[2]; n.answeredAt = Date.now(); Store.save(); set({ prefTick: Date.now() });
               setTimeout(() => this.setState({ prefTick: Date.now() }), 2600); // ซ่อนการ์ดหลังขอบคุณ
               sendReport(n.lotId, o[2]);
             } }))
@@ -663,15 +697,28 @@ var Component = (function () {
       // ลิงก์นำทาง Google Maps (ชื่อสถานที่จาก data.js → mapsQuery)
       const mapsUrl = (l) => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(l.mapsQuery) + "&travelmode=driving";
       // กด "นำทาง": <a target="_blank"> เปิด Google Maps เอง · ตรงนี้จำการเดินทาง + บันทึกประวัติ
+      // กด "นำทาง": <a target="_blank"> เปิด Google Maps เอง · ในแอปกลับหน้าแรก (ล้าง stack) + บันทึกการเดินทาง
       const startNav = (l, time, place, c, followed) => {
-        for (let i = statusList.length - 1; i >= 0; i--) if (!statusList[i].answered) statusList.splice(i, 1);
-        statusList.unshift({ id: "n" + Date.now(), lotId: l.id, lotName: l.name, sendAt: Date.now() + (travelMin + 10) * 60000, answered: null });
+        const nowH0 = new Date().getHours();
+        const alt = LOTS.filter((x) => x.id !== l.id).map((x) => ({ x: x, st: lotStatus(x, T0, nowH0) })).filter((o) => !o.st.closed && o.x.access.value === "public")
+          .sort((p, q) => (p.st.idx - q.st.idx) || (p.x.walk.minutes - q.x.walk.minutes))[0];
+        const fav = favs.find((f) => f.place === place);
+        const travel = (fav && fav.travelMinutes) || DEFAULT_TRAVEL; // ไม่รู้เวลาเดินทาง → ใช้ค่าประมาณ
+        const t = { id: Cloud.uuid(), lotId: l.id, lotName: l.name, altId: alt ? alt.x.id : null, altName: alt ? alt.x.name : "",
+          startedAt: Date.now(), sendAt: Date.now() + (travel + 10) * 60000, answered: null };
+        if (acct) {
+          acct.activeTrip = t; // 1 การเดินทาง = 1 การ์ด (แทนการ์ดเดิมที่ยังไม่ตอบ)
+          acct.trips.unshift({ d: "วันนี้", time: time, place: place, lotId: l.id, hrs: hours, cost: c || 0, followed: !!followed, startedAt: new Date().toISOString() });
+        } else Store.db.guestTrip = t; // โหมดดูก่อน: ไม่มีการ์ดรายงาน ไม่บันทึกประวัติ
         Store.save();
-        const trip = { d: "วันนี้", time: time, place: place, lotId: l.id, hrs: hours, cost: c || 0, followed: !!followed, startedAt: new Date().toISOString() };
-        if (acct) { acct.trips.unshift(trip); Store.save(); } // โหมดดูก่อน: ไม่บันทึกประวัติ
-        // วาดหน้าจอใหม่หลังจบคลิก เพื่อไม่ให้ลิงก์ถูกลบออกก่อนเบราว์เซอร์เปิดแท็บใหม่
-        setTimeout(() => { this.flash("เปิด Google Maps ไป " + l.name + " แล้ว"); }, 0);
+        // วาดหน้าจอใหม่หลังจบคลิก เพื่อไม่ให้ลิงก์ถูกลบออกก่อนเบราว์เซอร์เปิดแท็บใหม่/แอป Google Maps
+        setTimeout(() => { this.setState({ screen: "home", homeDay: null, report: null, favSheet: null }); this.flash("กำลังนำทางไป " + l.name + " · ขอให้ได้ที่จอดนะ"); }, 0);
       };
+      // การ์ดเล็กบนหน้าแรก "กำลังไป …" (หายเองหลัง 3 ชม. หรือเมื่อรายงานแล้ว) · แตะ → หน้ารายละเอียด
+      const going = tripLive && !trip.answered ? {
+        text: "กำลังไป " + trip.lotName + (trip.altName ? " · ⛔ ถ้าเต็ม ไปที่ " + trip.altName : ""),
+        open: () => set({ screen: "detail", detailId: trip.lotId })
+      } : null;
 
       const walkText = (l) => (l.walk.minutes === 0 ? "อยู่ใน มธ." : "เดิน " + l.walk.minutes + " นาที ถึง มธ.");
       const decorate = (l, i) => {
@@ -713,6 +760,7 @@ var Component = (function () {
         name: d.name, stText: d.st.closed ? d.st.short : PW.LEVELS[d.st.idx].icon + " " + PW.LEVELS[d.st.idx].word + " · " + timeLabel,
         stBg: PW.LEVELS[d.st.idx].bg, stFg: PW.LEVELS[d.st.idx].fg,
         price: PW.money(d.cost) + (d.cost == null ? "" : " / " + hours + " ชม."), walk: walkText(d), reason: reason,
+        bestTime: d.access.value === "public" ? bestTime(d, date, arrH) : "", hasBestTime: d.access.value === "public" && !!bestTime(d, date, arrH),
         mapsUrl: mapsUrl(d), nav: d.nav, open: d.open, userReport: Cloud.reportLine(d.id), hasUserReport: !!Cloud.reportLine(d.id)
       } : null;
       const aiCard = AI ? aiCardOf(bestD, AI.reason, arr) : null;
@@ -918,9 +966,9 @@ var Component = (function () {
         const r = recommendFor(d, h);
         if (!r) return "ทุกลานปิด ลองเปลี่ยนเวลา";
         const bt = bestTime(r.l, d, h);
-        const m = /^ไปก่อน (\d\d):(\d\d)/.exec(bt);
+        const m = /ก่อน (\d\d):(\d\d)/.exec(bt);
         const soon = m && (+m[1] * 60 + +m[2]) - h * 60 <= 180; // บอกเวลาเฉพาะเมื่อใกล้เวลาที่จะไป
-        return r.l.name + " " + PW.LEVELS[r.st.idx].icon + " " + PW.LEVELS[r.st.idx].word + (soon ? " ไปก่อน " + m[1] + ":" + m[2] : "");
+        return r.l.name + " " + PW.LEVELS[r.st.idx].icon + " " + PW.LEVELS[r.st.idx].word + (soon ? " ควรถึงก่อน " + m[1] + ":" + m[2] : "");
       };
       const openAnn = (key) => () => set({ screen: "ann", annDate: key });
       const aiPickFor = (d, h) => { const r = aiScore(LOTS.map((l) => ext(l, { cost: PW.cost(l, hours), st: lotStatus(l, d, h) }))); return r ? { l: r.pick, st: r.pick.st, reason: r.reason } : null; };
@@ -1061,7 +1109,8 @@ var Component = (function () {
       const homeOpen = () => goHomePlanCompare;
       const homeAiCard = homeAI ? (() => {
         const l = homeAI.pick, L = PW.LEVELS[l.st.idx];
-        return { name: l.name, stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, userReport: Cloud.reportLine(l.id), hasUserReport: !!Cloud.reportLine(l.id), 
+        const bt = bestTime(l, homeDate, planH);
+        return { name: l.name, stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, bestTime: bt, hasBestTime: !!bt, userReport: Cloud.reportLine(l.id), hasUserReport: !!Cloud.reportLine(l.id), 
           price: PW.money(l.cost) + (l.cost == null ? "" : " / " + hours + " ชม."), walk: walkText(l), reason: homeAI.reason,
           mapsUrl: mapsUrl(l), nav: () => startNav(l, PW.minToStr(planM), planDest, l.cost, true), open: homeOpen(l) };
       })() : null;
@@ -1069,7 +1118,7 @@ var Component = (function () {
         const L = PW.LEVELS[x.st.idx], col = PW.stColor(x.st.idx), tg = reasonTag(x);
         return {
           no: i + 1, color: col[0], ink: col[1], name: x.name,
-          stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, userReport: Cloud.reportLine(x.id), hasUserReport: !!Cloud.reportLine(x.id), 
+          stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, bestTime: bestTime(x, homeDate, planH), hasBestTime: !!bestTime(x, homeDate, planH), userReport: Cloud.reportLine(x.id), hasUserReport: !!Cloud.reportLine(x.id), 
           meta: walkText(x) + " · " + PW.money(x.cost) + (x.cost == null ? "" : " / " + hours + " ชม."),
           tag: tg.t, tagBg: tg.bg, tagFg: tg.fg, border: "1px solid #E4E9F2",
           mapsUrl: mapsUrl(x), nav: () => startNav(x, PW.minToStr(planM), planDest, x.cost, false), open: homeOpen(x)
@@ -1084,6 +1133,7 @@ var Component = (function () {
         open: goHomePlanCompare
       };
       const home = {
+        going: going, hasGoing: !!going,
         planLine: planDest + " · " + homeWhen + (homeGuess ? " (ประมาณ)" : "") + " · เน้น: " + profLabel, recs: homeRecs, none: !homeAI, ai: homeAiCard, hasAi: !!homeAiCard,
         nextTitle: "ถัดไปตาม “" + profLabel + "”", hasNext: homeRecs.length > 0,
         edit: () => set({ screen: "plan", dest: planDest, q: planDest, dayOffset: homeDay, arrH: planH, dayPicker: false,
@@ -1095,8 +1145,8 @@ var Component = (function () {
       // ===== 3. สถานที่โปรด (ฟรี ไม่จำกัด): ค้นหา → เลือกสถานที่ → sheet "บันทึกเป็นสถานที่โปรด" =====
       // เก็บแค่ ชื่อเรียก + เวลาที่ต้องไปถึง (ไม่บังคับ) · ไม่ตั้งเวลา = ใช้ตอนนี้ + 30 นาที
       const favSheetFor = (f, place) => ({ favSheet: f
-        ? { id: f.id, place: f.place, label: f.label || "", timeOn: !!f.time, time: f.time || "09:00" }
-        : { id: null, place: place, label: "", timeOn: false, time: "09:00" }, confirmDel: false });
+        ? { id: f.id, place: f.place, label: f.label || "", timeOn: !!f.time, time: f.time || "09:00", travel: f.travelMinutes ? String(f.travelMinutes) : "" }
+        : { id: null, place: place, label: "", timeOn: false, time: "09:00", travel: "" }, confirmDel: false });
       const openFavSheet = (f, place) => (acct ? set(favSheetFor(f, place))
         : set({ guestSheet: "บันทึกสถานที่โปรด", guestAction: place ? { type: "saveFav", place: place } : null }));
       const fs = s.favSheet || null;
@@ -1110,9 +1160,12 @@ var Component = (function () {
         time: this.tog(fs.timeOn), timeOn: fs.timeOn, timeValue: fs.time,
         toggleTime: () => setFs({ timeOn: !fs.timeOn }),
         onTime: (e) => { if (validTime(e.target.value)) setFs({ time: e.target.value }); },
+        travel: fs.travel || "", onTravel: (e) => setFs({ travel: e.target.value.replace(/\D/g, "").slice(0, 3) }),
+        mapsHref: "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(fs.place),
         save: () => {
           if (!acct) return;
-          const item = { id: fs.id || Cloud.uuid(), place: fs.place, label: (fs.label || "").trim() || "ที่ไปบ่อย", time: fs.timeOn ? fs.time : null };
+          const tv = parseInt(fs.travel, 10);
+          const item = { id: fs.id || Cloud.uuid(), place: fs.place, label: (fs.label || "").trim() || "ที่ไปบ่อย", time: fs.timeOn ? fs.time : null, travelMinutes: tv >= 1 && tv <= 600 ? tv : null };
           const i = acct.favorites.findIndex((f) => f.id === item.id);
           if (i === -1) acct.favorites.push(item); else acct.favorites[i] = ext(acct.favorites[i], item);
           Store.save();
@@ -1230,24 +1283,30 @@ var Component = (function () {
         feature: s.upsell, go: () => set({ upsell: null, screen: "plus" }), close: () => set({ upsell: null })
       } : null;
 
-      // แจ้งเตือนเช้า "ออกจากบ้านกี่โมงดี" (Plus): เวลาออก = เวลาถึง − เดินจากลาน − เดินทางจากบ้าน
+      // แจ้งเตือนเช้า "ออกจากบ้านกี่โมงดี" (Plus): มีเวลาเดินทางของสถานที่โปรด → บอกเวลาออก · ไม่มี → บอกว่าควรถึงลานก่อนกี่โมง
       let leavePush = null;
       if (leaveOn && fav0 && fav0.time) {
-        const fm = PW.toMin(fav0.time);
+        const fm = PW.toMin(fav0.time), tm = fav0.travelMinutes || 0;
         const nowMin2 = new Date().getHours() * 60 + new Date().getMinutes();
         let dd2 = 0;
-        for (let k = 0; k < 8; k++) { const d = PW.addDays(T0, k); if ((!fav0.days || fav0.days.indexOf(d.getDay()) !== -1) && (k > 0 || nowMin2 < fm - travelMin)) { dd2 = k; break; } }
+        for (let k = 0; k < 8; k++) { const d = PW.addDays(T0, k); if ((!fav0.days || fav0.days.indexOf(d.getDay()) !== -1) && (k > 0 || nowMin2 < fm - tm)) { dd2 = k; break; } }
         const ld = PW.addDays(T0, dd2);
         const pick = aiPickFor(ld, fm / 60);
         if (pick) {
-          const leaveM = fm - pick.l.walk.minutes - travelMin;
-          const L = PW.LEVELS[pick.st.idx];
-          leavePush = {
-            kind: "ออกจากบ้านกี่โมงดี (Plus)", when: (relWord(dd2) || PW.thDate(ld)) + " " + PW.minToStr(Math.max(0, leaveM - 10)),
-            title: "ออก " + PW.minToStr(Math.max(0, leaveM)) + " จะได้จอด " + pick.l.name + " " + L.icon + " ทัน" + (fav0.label && fav0.label !== "ที่ไปบ่อย" ? fav0.label + " " : "เวลา ") + PW.minToStr(fm),
-            body: "เดินทางจากบ้าน " + travelMin + " นาที + เดินจากลาน " + pick.l.walk.minutes + " นาที · " + fav0.place,
-            bg: "#E3F0FC", border: "#B9DDF7", dot: "#2F6BD0", open: () => set({ screen: "compare", dest: fav0.place, dayOffset: dd2, arrH: fm / 60, dayPicker: false, timeGuess: false })
-          };
+          const L = PW.LEVELS[pick.st.idx], walk = pick.l.walk.minutes, arriveBy = fm - walk;
+          const tag = (fav0.label && fav0.label !== "ที่ไปบ่อย" ? fav0.label + " " : "เวลา ") + PW.minToStr(fm);
+          const base = { kind: "ออกจากบ้านกี่โมงดี (Plus)", bg: "#E3F0FC", border: "#B9DDF7", dot: "#2F6BD0",
+            open: () => set({ screen: "compare", dest: fav0.place, dayOffset: dd2, arrH: fm / 60, dayPicker: false, timeGuess: false }) };
+          leavePush = tm ? ext(base, {
+            when: (relWord(dd2) || PW.thDate(ld)) + " " + PW.minToStr(Math.max(0, arriveBy - tm - 10)),
+            title: "ออก " + PW.minToStr(Math.max(0, arriveBy - tm)) + " จะได้จอด " + pick.l.name + " " + L.icon + " ทัน " + tag,
+            body: "เดินทาง " + tm + " นาที + เดินจากลาน " + walk + " นาที · " + fav0.place
+          }) : ext(base, {
+            when: (relWord(dd2) || PW.thDate(ld)) + " " + PW.minToStr(Math.max(0, arriveBy - 60)),
+            title: "ควรถึง " + pick.l.name + " ก่อน " + PW.minToStr(Math.max(0, arriveBy)) + " จะได้จอด " + L.icon,
+            body: "เดินจากลาน " + walk + " นาที ถึง " + fav0.place + " ทัน " + tag,
+            hasLink: true, linkText: "ใส่เวลาเดินทางเพื่อให้บอกเวลาออกจากบ้าน", link: () => openFavSheet(fav0)
+          });
         }
       }
 
@@ -1290,13 +1349,30 @@ var Component = (function () {
           sendReport(pd.action.lotId, pd.action.status); this.flash("ส่งรายงานแล้ว ขอบคุณที่ช่วยรายงาน");
         }
       };
-      const afterSignIn = () => { const u = Store.user(); return Store.db.permAsked || (u && u.notifAsked) ? resume() : set(ext({ screen: "perm", permNext: "__resume" }, FRESH)); };
+      // ===== 1. ขั้นตอนสมัครให้ครบ: profiles.onboarded = false → พาไปขั้นที่ยังไม่ได้ทำเสมอ (รวมกรณีปิดแอปกลางทาง) =====
+      // อีเมล: ตั้งรหัสผ่าน → ตั้งค่าเริ่มต้น → ขอเปิดแจ้งเตือน · Google / เบอร์โทร: ตั้งค่าเริ่มต้น → ขอเปิดแจ้งเตือน
+      const onboardStep = (a) => {
+        if (!a || a.onboarded) return null;
+        if (!a.viaGoogle && !a.viaPhone && !a.pwSet) return "setpw";
+        if (!a.setupDone) return "setup";
+        return "perm";
+      };
+      const goStep = (a, step) => {
+        if (step === "setpw") return set(ext({ screen: "setpw", otpMode: "signup", otpKind: "email", otpId: a.email }, FRESH));
+        if (step === "setup") return set(ext({ screen: "setup", setupSocial: a.viaGoogle, suNick: a.nickname || (a.viaPhone ? "" : a.email.split("@")[0]), suSort: a.prefs.sort || "money" }, FRESH));
+        return set(ext({ screen: "perm", permNext: "__resume" }, FRESH));
+      };
+      const afterSignIn = () => { const u = Store.user(); const st = onboardStep(u); return st ? goStep(u, st) : resume(); };
       this._afterSignIn = afterSignIn;
-      const parsed = Store.parseId(s.authId || "");
+      // อีเมล / เบอร์โทร (แท็บในหน้าเข้าสู่ระบบ สมัครสมาชิก และลืมรหัสผ่าน)
+      const idKind = s.idKind === "phone" ? "phone" : "email";
+      const parsed = Store.parseId(s.authId || "", idKind);
+      const loginEmail = (p) => (p.kind === "phone" ? Cloud.phoneEmail(p.id) : p.id);
+      const PHONE_OTP = "123456"; // OTP จำลองของเบอร์โทร (prototype ไม่ส่ง SMS · ระบุใน README เท่านั้น ไม่แสดงบนจอ)
       // คำขอที่ต้องรอเครือข่าย: กันกดซ้ำ + แสดงแถบ "กำลังเชื่อมต่อ…"
       const run = async (fn) => { if (this.state && this.state.busy) return; this.setState({ busy: true }); try { await fn(); } finally { this.setState({ busy: false }); } };
-      const startOtp = (mode, id) => {
-        set({ screen: "otp", otpMode: mode, otpId: id, otp: "", otpErr: null, otpSentAt: Date.now() });
+      const startOtp = (mode, id, kind) => {
+        set({ screen: "otp", otpMode: mode, otpId: id, otpKind: kind || "email", otp: "", otpErr: null, otpSentAt: Date.now() });
         clearInterval(this._otpTimer);
         this._otpTimer = setInterval(() => {
           const st = this.state || {};
@@ -1304,15 +1380,18 @@ var Component = (function () {
           this.setState({ otpTick: Date.now() }); // นับถอยหลัง "ส่งอีกครั้ง"
         }, 1000);
       };
-      // Google: เชื่อมผ่าน Supabase ในขั้นที่ 3
       const LOGIN_FAIL = "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง";
       const idField = {
         id: s.authId || "", err: s.authErr, border: s.authErr ? "#D92D20" : "#D0D8E6", exists: !!s.authExists,
+        label: idKind === "phone" ? "เบอร์โทร" : "อีเมล", placeholder: idKind === "phone" ? "0812345678" : "name@example.com",
+        inputmode: idKind === "phone" ? "tel" : "email", autocomplete: idKind === "phone" ? "tel" : "email",
         onId: (e) => set({ authId: e.target.value, authErr: null, authExists: false })
       };
+      const idTabs = [["email", "อีเมล"], ["phone", "เบอร์โทร"]].map((o) => ext({ t: o[1] }, this.chip(idKind === o[0]),
+        { pick: () => set({ idKind: o[0], authId: "", authErr: null, authExists: false, pwErr: null }) }));
       const pwType = s.showPw ? "text" : "password", eye = s.showPw ? "ซ่อน" : "แสดง";
       const auth = {
-        field: idField,
+        field: idField, tabs: idTabs,
         goSignin: () => set(ext({ screen: "signin" }, FRESH, { authId: s.authId || "" })),
         goSignup: () => set(ext({ screen: "signupId", setupSocial: false }, FRESH)),
         goForgot: () => set(ext({ screen: "forgotId" }, FRESH, { authId: s.authId || "" })),
@@ -1324,39 +1403,39 @@ var Component = (function () {
           try { await Cloud.google(); } catch (e) { set({ loginErr: Cloud.errText(e) === Cloud.NET ? Cloud.NET : LOGIN_FAIL }); }
         }),
         err: s.loginErr || "", hasErr: !!s.loginErr,
-        // เข้าสู่ระบบ
+        // เข้าสู่ระบบ (อีเมล หรือ เบอร์โทร → อีเมลแทนของเบอร์)
         pw: s.pw || "", pwErr: s.pwErr, pwType: pwType, eye: eye, togglePw: () => set({ showPw: !s.showPw }),
         onPw: (e) => set({ pw: e.target.value, pwErr: null }),
         signin: () => run(async () => {
           if (parsed.err) return set({ authErr: parsed.err });
           if (!s.pw) return set({ pwErr: "กรุณากรอกรหัสผ่าน" });
-          try { const user = await Cloud.signInPassword(parsed.id, s.pw); await this.enter(user); afterSignIn(); }
-          catch (e) { set({ pwErr: Cloud.errText(e) }); }
+          try { const user = await Cloud.signInPassword(loginEmail(parsed), s.pw); await this.enter(user); afterSignIn(); }
+          catch (e) { const t = Cloud.errText(e); set({ pwErr: idKind === "phone" ? t.replace("อีเมลหรือรหัสผ่าน", "เบอร์โทรหรือรหัสผ่าน") : t }); }
         }),
-        // สมัครสมาชิก ①: มีบัญชีแล้ว → ชวนเข้าสู่ระบบ · ยังไม่มี → ส่งรหัส 6 หลักทางอีเมล
+        // สมัครสมาชิก ①: มีบัญชีแล้ว → ชวนเข้าสู่ระบบ · ยังไม่มี → รหัส 6 หลัก (อีเมลจริง / เบอร์โทรจำลอง)
         signupNext: () => run(async () => {
           if (parsed.err) return set({ authErr: parsed.err });
           try {
-            if (await Cloud.emailRegistered(parsed.id)) return set({ authErr: "มีบัญชีนี้แล้ว", authExists: true });
-            await Cloud.sendSignupOtp(parsed.id);
-            startOtp("signup", parsed.id);
+            if (await Cloud.emailRegistered(loginEmail(parsed))) return set({ authErr: "มีบัญชีนี้แล้ว", authExists: true });
+            if (parsed.kind === "email") await Cloud.sendSignupOtp(parsed.id);
+            startOtp("signup", parsed.id, parsed.kind);
           } catch (e) { set({ authErr: Cloud.errText(e) }); }
         }),
-        // ลืมรหัสผ่าน ①: ส่งรหัส 6 หลักทางอีเมล
+        // ลืมรหัสผ่าน ①
         forgotNext: () => run(async () => {
           if (parsed.err) return set({ authErr: parsed.err });
-          try { await Cloud.sendResetOtp(parsed.id); startOtp("reset", parsed.id); }
+          try { if (parsed.kind === "email") await Cloud.sendResetOtp(parsed.id); startOtp("reset", parsed.id, parsed.kind); }
           catch (e) { set({ authErr: Cloud.errText(e) }); }
         })
       };
-      // OTP 6 หลัก
+      // OTP 6 หลัก (อีเมล: ตรวจกับ Supabase · เบอร์โทร: จำลอง ตรวจซ้ำที่ Vercel Function ตอนสร้าง/รีเซ็ตบัญชี)
       const otpDigits = (s.otp || "").split("");
       const left = Math.max(0, 60 - Math.floor((Date.now() - (s.otpSentAt || 0)) / 1000));
+      const toSetpw = (code) => set({ screen: "setpw", otpCode: code, pw1: "", pw2: "", setErr: null, accept: false, showPw: false });
       const verifyOtp = (code) => run(async () => {
-        try {
-          await Cloud.verify(s.otpId, code, s.otpMode === "reset" ? "recovery" : "email");
-          set({ screen: "setpw", pw1: "", pw2: "", setErr: null, accept: false, showPw: false });
-        } catch (e) { set({ otp: "", otpErr: Cloud.errText(e) }); }
+        if (s.otpKind === "phone") return code === PHONE_OTP ? toSetpw(code) : set({ otp: "", otpErr: "รหัสไม่ถูกต้องหรือหมดอายุ ลองอีกครั้ง" });
+        try { await Cloud.verify(s.otpId, code, s.otpMode === "reset" ? "recovery" : "email"); toSetpw(code); }
+        catch (e) { set({ otp: "", otpErr: Cloud.errText(e) }); }
       });
       const otp = {
         mode: s.otpMode, signup: s.otpMode === "signup",
@@ -1380,8 +1459,10 @@ var Component = (function () {
         resendText: left > 0 ? "ส่งรหัสอีกครั้งได้ใน " + left + " วินาที" : "ส่งรหัสอีกครั้ง",
         resendFg: left > 0 ? "#98A2B3" : "#2F6BD0",
         resend: () => { if (left === 0) run(async () => {
-          try { await (s.otpMode === "reset" ? Cloud.sendResetOtp(s.otpId) : Cloud.sendSignupOtp(s.otpId)); startOtp(s.otpMode, s.otpId); this.flash("ส่งรหัสใหม่แล้ว"); }
-          catch (e) { set({ otpErr: Cloud.errText(e) }); }
+          try {
+            if (s.otpKind !== "phone") await (s.otpMode === "reset" ? Cloud.sendResetOtp(s.otpId) : Cloud.sendSignupOtp(s.otpId));
+            startOtp(s.otpMode, s.otpId, s.otpKind); this.flash("ส่งรหัสใหม่แล้ว");
+          } catch (e) { set({ otpErr: Cloud.errText(e) }); }
         }); },
         back: () => this.navBack()
       };
@@ -1395,19 +1476,29 @@ var Component = (function () {
         cta: s.otpMode === "reset" ? "บันทึกรหัสผ่านใหม่" : "ถัดไป",
         submit: () => run(async () => {
           const a = s.pw1 || "", b = s.pw2 || "";
+          if (s.otpMode === "signup" && s.otpKind !== "phone" && !Store.user() && !s.otpCode) return set({ screen: "login" });
           if (a.length < 8) return set({ setErr: "รหัสผ่านต้องมีอย่างน้อย 8 ตัว" });
           if (a !== b) return set({ setErr: "รหัสผ่านทั้งสองช่องไม่ตรงกัน" });
           if (s.otpMode === "signup" && !s.accept) return set({ setErr: "กรุณายอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัว" });
-          const id = s.otpId;
+          const id = s.otpId, phone = s.otpKind === "phone";
+          const backToSignin = () => { this.navBackTo("signin", ext(FRESH, { authId: id, idKind: phone ? "phone" : "email" })); this.flash("ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบได้เลย"); };
           try {
-            const user = await Cloud.setPassword(a);
-            if (s.otpMode === "reset") {
-              await Cloud.signOut(); Store.signOut();
-              this.navBackTo("signin", ext(FRESH, { authId: id })); return this.flash("ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบได้เลย");
+            if (phone) {
+              // เบอร์โทร: สร้าง/รีเซ็ตบัญชีที่ Vercel Function (service role) แล้วเข้าสู่ระบบด้วยอีเมลแทนของเบอร์
+              await Cloud.phoneApi(s.otpMode === "reset" ? "phone-reset" : "phone-signup", { phone: id, otp: s.otpCode, password: a });
+              if (s.otpMode === "reset") return backToSignin();
+              const pu = await Cloud.signInPassword(Cloud.phoneEmail(id), a);
+              await this.enter(pu); return afterSignIn();
             }
-            const ac = await this.enter(user);
-            set({ screen: "setup", setupSocial: false, suNick: ac.nickname || id.split("@")[0], suSort: ac.prefs.sort || "money" });
-          } catch (e) { set({ setErr: Cloud.errText(e) }); }
+            const user = await Cloud.setPassword(a);
+            if (s.otpMode === "reset") { await Cloud.signOut(); Store.signOut(); return backToSignin(); }
+            const ac = Store.user() || await this.enter(user);
+            ac.pwSet = true; Store.save();
+            afterSignIn(); // → ตั้งค่าเริ่มต้น
+          } catch (e) {
+            if (e.code === "exists") return set({ setErr: "มีบัญชีของเบอร์นี้แล้ว กลับไปเข้าสู่ระบบได้เลย" });
+            set({ setErr: Cloud.errText(e) });
+          }
         }),
         back: () => this.navBack()
       };
@@ -1519,9 +1610,6 @@ var Component = (function () {
         plus: plus, upsellSheet: upsellSheet, confirmCancel: !!s.confirmCancel,
         showAds: !isPlus, ad: ad, sponsor: { name: sp.displayName, line: sp.priceText + " · เดิน " + sp.walkMin + " นาที · เปิด " + sp.hoursText, offer: sp.offer },
         year: year, isHYear: htab === "year",
-        travelMin: travelMin,
-        travelDec: () => { if (acct) { acct.prefs.travelMin = Math.max(5, travelMin - 5); Store.save(); } set({ prefTick: Date.now() }); },
-        travelInc: () => { if (acct) { acct.prefs.travelMin = Math.min(120, travelMin + 5); Store.save(); } set({ prefTick: Date.now() }); },
         leave: this.tog(leaveOn), toggleLeave: isPlus ? () => setPref("leave", !leaveOn) : upsell("แจ้งเตือนออกจากบ้านกี่โมงดี"),
         lockLeave: isPlus ? "" : " 🔒", lockPlus: isPlus ? "" : " 🔒",
         isSignin: screen === "signin", isSignupId: screen === "signupId", isForgotId: screen === "forgotId",
@@ -1534,13 +1622,15 @@ var Component = (function () {
         toLogin: () => { Store.db.onboarded = true; Store.save(); set(ext({ screen: "login" }, FRESH)); },
         logout: () => { Cloud.signOut(); Store.signOut(); set(ext({ screen: "login", editNick: false }, FRESH)); this.flash("ออกจากระบบแล้ว"); },
         toPerm: () => set({ screen: "perm", permNext: "login" }),
-        allowNotif: () => { if (acct) acct.notifAsked = true; Store.db.permAsked = true; Store.db.perm = "granted"; Store.db.onboarded = true; Store.save(); if (s.permNext === "__resume") resume(); else set({ screen: s.permNext || "login" }); this.flash("เปิดการแจ้งเตือนแล้ว"); },
-        laterNotif: () => { if (acct) acct.notifAsked = true; Store.db.permAsked = true; Store.db.perm = "later"; Store.db.onboarded = true; Store.save(); if (s.permNext === "__resume") resume(); else set({ screen: s.permNext || "login" }); },
+        allowNotif: () => { if (acct) { acct.notifAsked = true; acct.onboarded = true; } Store.db.permAsked = true; Store.db.perm = "granted"; Store.db.onboarded = true; Store.save(); if (s.permNext === "__resume") resume(); else set({ screen: s.permNext || "login" }); this.flash("เปิดการแจ้งเตือนแล้ว"); },
+        laterNotif: () => { if (acct) { acct.notifAsked = true; acct.onboarded = true; } Store.db.permAsked = true; Store.db.perm = "later"; Store.db.onboarded = true; Store.save(); if (s.permNext === "__resume") resume(); else set({ screen: s.permNext || "login" }); },
         guestIn: () => { Store.db.session = null; Store.db.guest = true; Store.db.onboarded = true; Store.save(); set(ext({ screen: "home" }, FRESH)); },
         greeting: guest ? "สวัสดี ผู้เยี่ยมชม" : "สวัสดี " + U.displayName,
         userName: U.displayName, userHandle: U.handle,
         photo: (acct && acct.picture) || "", hasPhoto: !!(acct && acct.picture), noPhoto: !(acct && acct.picture),
         banners: banners, hasBanners: banners.length > 0, fav: fav,
+        notifCount: pushes.length + (leavePush ? 1 : 0) + statusNotifs.filter((x) => x.ask).length,
+        hasNotifCount: pushes.length + (leavePush ? 1 : 0) + statusNotifs.filter((x) => x.ask).length > 0,
         pushes: leavePush ? [leavePush].concat(pushes) : pushes, hasPushes: pushes.length > 0 || !!leavePush, noPushes: pushes.length === 0 && !leavePush && statusNotifs.length === 0,
         helpReport: () => set({ report: dl.id }),
         ann: ann, goLock: () => set({ screen: "lock" }), goNotifSettings: () => set({ screen: "notifSettings" }), goHelp: () => set({ screen: "help" }),
