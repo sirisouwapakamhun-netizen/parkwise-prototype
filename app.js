@@ -1293,13 +1293,13 @@ var Component = (function () {
         const ld = PW.addDays(T0, dd2);
         const pick = aiPickFor(ld, fm / 60);
         if (pick) {
-          const L = PW.LEVELS[pick.st.idx], walk = pick.l.walk.minutes, arriveBy = fm - walk;
+          const L = PW.LEVELS[pick.st.idx], walk = pick.l.walk.minutes, arriveBy = Math.floor((fm - walk) / 5) * 5; // ปัดลงทีละ 5 นาที
           const tag = (fav0.label && fav0.label !== "ที่ไปบ่อย" ? fav0.label + " " : "เวลา ") + PW.minToStr(fm);
           const base = { kind: "ออกจากบ้านกี่โมงดี (Plus)", bg: "#E3F0FC", border: "#B9DDF7", dot: "#2F6BD0",
             open: () => set({ screen: "compare", dest: fav0.place, dayOffset: dd2, arrH: fm / 60, dayPicker: false, timeGuess: false }) };
           leavePush = tm ? ext(base, {
             when: (relWord(dd2) || PW.thDate(ld)) + " " + PW.minToStr(Math.max(0, arriveBy - tm - 10)),
-            title: "ออก " + PW.minToStr(Math.max(0, arriveBy - tm)) + " จะได้จอด " + pick.l.name + " " + L.icon + " ทัน " + tag,
+            title: "ออก " + PW.minToStr(Math.max(0, Math.floor((arriveBy - tm) / 5) * 5)) + " จะได้จอด " + pick.l.name + " " + L.icon + " ทัน " + tag,
             body: "เดินทาง " + tm + " นาที + เดินจากลาน " + walk + " นาที · " + fav0.place
           }) : ext(base, {
             when: (relWord(dd2) || PW.thDate(ld)) + " " + PW.minToStr(Math.max(0, arriveBy - 60)),
