@@ -124,6 +124,7 @@ var Cloud = (function () {
   function errText(e) {
     var m = String((e && e.message) || ""), code = String((e && e.code) || ""), st = e && e.status;
     if (!e || m === "timeout" || /fetch|network|load failed/i.test(m) || (e && e.name === "AuthRetryableFetchError")) return NET;
+    if (/report_rate_limited/.test(m)) return "รายงานลานนี้ได้ 1 ครั้งต่อ 10 นาที";
     if (code === "invalid_credentials" || /invalid login credentials/i.test(m)) return "อีเมลหรือรหัสผ่านไม่ถูกต้อง ลองอีกครั้งหรือกด “ลืมรหัสผ่าน?”";
     if (code === "email_not_confirmed" || /email not confirmed/i.test(m)) return "ยังไม่ได้ยืนยันอีเมล กด “สมัครสมาชิก” ด้วยอีเมลนี้เพื่อรับรหัสยืนยันอีกครั้ง";
     if (st === 429 || /rate.?limit|security purposes|too many/i.test(m + " " + code)) return "ส่งรหัสบ่อยเกินไป รอสักครู่แล้วลองใหม่";
@@ -131,7 +132,6 @@ var Cloud = (function () {
     if (code === "weak_password") return "รหัสผ่านง่ายเกินไป ลองตั้งให้ยาวขึ้น";
     if (code === "same_password") return "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม";
     if (code === "email_address_not_authorized" || /not authorized/i.test(m)) return "ตอนนี้ระบบส่งอีเมลไปที่อีเมลนี้ไม่ได้ ลองอีเมลอื่น";
-    if (/report_rate_limited/.test(m)) return "รายงานลานนี้ได้ 1 ครั้งต่อ 10 นาที";
     return "เกิดข้อผิดพลาด ลองอีกครั้ง";
   }
 
@@ -697,7 +697,7 @@ var Component = (function () {
           sub2: PW.money(l.cost) + (l.cost == null ? "" : " / " + hours + " ชม.") + " · " + walkText(l),
           meta: walkText(l) + " · " + l.walk.meters + " ม.",
           stText: l.st.closed ? l.st.short : L.icon + " " + L.word + " · " + arr,
-          report: Cloud.reportLine(l.id), hasReport: !!Cloud.reportLine(l.id),
+          userReport: Cloud.reportLine(l.id), hasUserReport: !!Cloud.reportLine(l.id),
           stBg: L.bg, stFg: L.fg,
           hasTag: tag.t !== "", tag: tag.t, tagBg: tag.bg, tagFg: tag.fg,
           border: isTop ? "2px solid #3F7FE0" : "1px solid #E4E9F2",
@@ -713,7 +713,7 @@ var Component = (function () {
         name: d.name, stText: d.st.closed ? d.st.short : PW.LEVELS[d.st.idx].icon + " " + PW.LEVELS[d.st.idx].word + " · " + timeLabel,
         stBg: PW.LEVELS[d.st.idx].bg, stFg: PW.LEVELS[d.st.idx].fg,
         price: PW.money(d.cost) + (d.cost == null ? "" : " / " + hours + " ชม."), walk: walkText(d), reason: reason,
-        mapsUrl: mapsUrl(d), nav: d.nav, open: d.open, report: Cloud.reportLine(d.id), hasReport: !!Cloud.reportLine(d.id)
+        mapsUrl: mapsUrl(d), nav: d.nav, open: d.open, userReport: Cloud.reportLine(d.id), hasUserReport: !!Cloud.reportLine(d.id)
       } : null;
       const aiCard = AI ? aiCardOf(bestD, AI.reason, arr) : null;
       const pins = scored.map((l) => ({
@@ -1061,7 +1061,7 @@ var Component = (function () {
       const homeOpen = () => goHomePlanCompare;
       const homeAiCard = homeAI ? (() => {
         const l = homeAI.pick, L = PW.LEVELS[l.st.idx];
-        return { name: l.name, stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, report: Cloud.reportLine(l.id), hasReport: !!Cloud.reportLine(l.id), 
+        return { name: l.name, stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, userReport: Cloud.reportLine(l.id), hasUserReport: !!Cloud.reportLine(l.id), 
           price: PW.money(l.cost) + (l.cost == null ? "" : " / " + hours + " ชม."), walk: walkText(l), reason: homeAI.reason,
           mapsUrl: mapsUrl(l), nav: () => startNav(l, PW.minToStr(planM), planDest, l.cost, true), open: homeOpen(l) };
       })() : null;
@@ -1069,7 +1069,7 @@ var Component = (function () {
         const L = PW.LEVELS[x.st.idx], col = PW.stColor(x.st.idx), tg = reasonTag(x);
         return {
           no: i + 1, color: col[0], ink: col[1], name: x.name,
-          stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, report: Cloud.reportLine(x.id), hasReport: !!Cloud.reportLine(x.id), 
+          stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, userReport: Cloud.reportLine(x.id), hasUserReport: !!Cloud.reportLine(x.id), 
           meta: walkText(x) + " · " + PW.money(x.cost) + (x.cost == null ? "" : " / " + hours + " ชม."),
           tag: tg.t, tagBg: tg.bg, tagFg: tg.fg, border: "1px solid #E4E9F2",
           mapsUrl: mapsUrl(x), nav: () => startNav(x, PW.minToStr(planM), planDest, x.cost, false), open: homeOpen(x)
@@ -1605,7 +1605,7 @@ var Component = (function () {
         destMap: destMap, best: bestD, scored: scored, lotCount: scored.length, pins: pins,
         detail: ext(dl, {
           stBig: dl.st.closed ? dl.st.text : dLevel.icon + " " + dLevel.word + " · " + dayWord + " " + arr,
-          report: Cloud.reportLine(dl.id), hasReport: !!Cloud.reportLine(dl.id),
+          userReport: Cloud.reportLine(dl.id), hasUserReport: !!Cloud.reportLine(dl.id),
           hoursToday: PW.hoursText(dl, date),
           priceText: dl.price.text, priceNote: dl.price.note || "",
           dayStatus: dayStatusOf(dl),
