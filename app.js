@@ -45,6 +45,17 @@ var PW = (function () {
   function nowHour() { var h = new Date().getHours(); return Math.min(LAST, Math.max(FIRST, h)); }
 
   function lotById(id) { return D.lots.filter(function (l) { return l.id === id; })[0]; }
+  // ไอคอนประจำสถานที่จอด (แทนเลขลำดับ) · ไม่อยู่ใน map → 🅿️
+  var LOT_ICON = { "wat-mahathat": "🛕", "tha-maharaj": "🛍️", "sanam-luang": "🌳", "navy-club": "⚓", "wat-chana": "🪷", "tu": "🎓" };
+  // วงกลมไอคอน: พื้นสีสถานะอ่อน (~15%) + ขอบสีสถานะ · ⛔ ปิด = เทา + ไอคอนจาง · aria-label = ชื่อ + สถานะ
+  function badge(lot, st) {
+    var closed = !st || st.closed, L = LEVELS[closed ? CLOSED : st.idx];
+    return {
+      icon: LOT_ICON[lot.id] || "🅿️",
+      iconBg: closed ? "#EEF2F7" : L.bar + "26", iconBorder: closed ? "#98A2B3" : L.bar, iconOp: closed ? "0.5" : "1",
+      iconAria: lot.name + " · " + (closed ? (st && st.short ? st.short : "⛔ ปิด") : L.icon + " " + L.word)
+    };
+  }
   function lotNo(lot) { for (var i = 0; i < D.lots.length; i++) if (D.lots[i].id === lot.id) return i + 1; return 0; }
   // สีวงกลมเลขลาน/หมุด = สีตามสถานะ (คู่กับไอคอนและคำเสมอ)
   function stColor(idx) { return [LEVELS[idx].bar, idx === 1 ? "#5C4400" : "#FFFFFF"]; }
@@ -79,7 +90,7 @@ var PW = (function () {
     D: D, HOURS: HOURS, LEVELS: LEVELS, CLOSED: CLOSED, levelOf: levelOf, hhmm: hhmm, toMin: toMin, minToStr: minToStr,
     today: today, addDays: addDays, ymd: ymd, thDate: thDate, thYmd: thYmd, isWeekend: isWeekend, nowHour: nowHour,
     lotById: lotById, lotNo: lotNo, stColor: stColor, hoursRange: hoursRange, hoursText: hoursText,
-    densityAt: densityAt, cost: cost, money: money
+    densityAt: densityAt, cost: cost, money: money, badge: badge
   };
 })();
 
@@ -124,7 +135,7 @@ var Cloud = (function () {
   function errText(e) {
     var m = String((e && e.message) || ""), code = String((e && e.code) || ""), st = e && e.status;
     if (!e || m === "timeout" || /fetch|network|load failed/i.test(m) || (e && e.name === "AuthRetryableFetchError")) return NET;
-    if (/report_rate_limited/.test(m)) return "รายงานลานนี้ได้ 1 ครั้งต่อ 10 นาที";
+    if (/report_rate_limited/.test(m)) return "รายงานสถานที่จอดนี้ได้ 1 ครั้งต่อ 10 นาที";
     if (code === "exists") return "มีบัญชีนี้แล้ว";
     if (code === "rate_limited") return "สมัครหรือขอตั้งรหัสบ่อยเกินไป รอ 1 ชั่วโมงแล้วลองใหม่";
     if (code === "not_found") return "ไม่พบบัญชีของเบอร์นี้ ตรวจเบอร์อีกครั้ง หรือสมัครสมาชิก";
@@ -391,7 +402,7 @@ function lotStatus(lot, date, hour) {
     c = cs[i];
     if (c.busierLots.indexOf(lot.id) !== -1 && overlaps(m, m + 60, PW.toMin(c.start), PW.toMin(c.end))) bumped = c;
   }
-  if (bumped) { idx = Math.min(2, idx + 1); note = "แน่นขึ้น 1 ระดับ เพราะมีประกาศ " + bumped.type + " " + rangeText(bumped); }
+  if (bumped) { idx = Math.min(2, idx + 1); note = "แน่นขึ้น 1 ระดับ เพราะมีประกาศ " + typeLabel(bumped.type) + " " + rangeText(bumped); }
   for (i = 0; i < cs.length; i++) {
     c = cs[i];
     var end = PW.toMin(c.end);
@@ -415,6 +426,8 @@ function bestHour(st, refH) {
   return open.filter(function (h) { return st[h].idx === minIdx; })
     .sort(function (a, b) { return (Math.abs(a - refH) - Math.abs(b - refH)) || (a - b); })[0];
 }
+// ประเภทประกาศที่แสดงบนจอ (ค่าใน data.js คงเดิม)
+function typeLabel(t) { return t === "ลานปิด" ? "สถานที่จอดปิด" : t; }
 function bestTime(lot, date, refH) {
   refH = Math.floor(refH); // เวลาที่เลือกเป็นนาทีได้ (เช่น 09:15) → ใช้แถวของชั่วโมงนั้น
   var H = PW.HOURS, st = statusMap(lot, date), cur = st[refH];
@@ -657,7 +670,7 @@ var Component = (function () {
           [r.w, r.w === 0 ? "เดินใกล้ที่สุด" : r.w <= 0.5 ? "เดินไม่ไกล" : "เดิน " + r.x.walk.minutes + " นาที"],
           [r.x.st.idx * 0.5 + r.a * 0.01, r.x.st.idx === 0 ? "น่าจะว่าง" : r.x.st.idx === 1 ? "อาจต้องลุ้นที่ว่าง" : "ช่วงนี้น่าจะเต็ม"]
         ].sort((u, v) => u[0] - v[0]).map((z) => z[1]);
-        if (pool.length === 1) return { pick: r.x, reason: (open.length === 1 ? "ลานเดียวที่เปิดช่วงนี้ · " : "ลานเดียวที่ไม่เต็มช่วงนี้ · ") + bits[bits.length - 1] }; // ไม่มีลานให้เทียบ
+        if (pool.length === 1) return { pick: r.x, reason: (open.length === 1 ? "สถานที่จอดเดียวที่เปิดช่วงนี้ · " : "สถานที่จอดเดียวที่ไม่เต็มช่วงนี้ · ") + bits[bits.length - 1] }; // ไม่มีลานให้เทียบ
         return { pick: r.x, reason: bits[0] + " " + bits[1] + " และ" + bits[2] };
       };
 
@@ -759,11 +772,11 @@ var Component = (function () {
           hasFallback: !!alt,
           stNote: l.st.note || "", hasStNote: !!l.st.note,
           report: () => set({ report: l.id }),
-          no: i + 1, color: col[0], ink: col[1],
+          no: i + 1, color: col[0], ink: col[1], ...PW.badge(l, l.st),
           promoNote: isTop ? skipNote : "", hasPromoNote: isTop && !!skipNote,
           costLabel: PW.money(l.cost),
           perHours: l.cost == null ? "" : "/ " + l.stay.h + " ชม.",
-          earlyNote: !l.st.closed && l.stay.early ? "⚠️ ลานปิด " + PW.minToStr(l.stay.untilM) + " ก่อนครบเวลาจอด" : "", hasEarly: !l.st.closed && l.stay.early,
+          earlyNote: !l.st.closed && l.stay.early ? "⚠️ สถานที่จอดปิด " + PW.minToStr(l.stay.untilM) + " ก่อนครบเวลาจอด" : "", hasEarly: !l.st.closed && l.stay.early,
           untilNote: !l.st.closed && allDay ? (l.stay.untilM ? "จอดได้ถึง " + PW.minToStr(l.stay.untilM) : "เปิด 24 ชม. · คิด 12 ชม.") : "", hasUntil: !l.st.closed && allDay,
           walkLabel: walkText(l),
           sub2: PW.money(l.cost) + (l.cost == null ? "" : " / " + l.stay.h + " ชม.") + " · " + walkText(l),
@@ -790,7 +803,7 @@ var Component = (function () {
       } : null;
       const aiCard = AI ? aiCardOf(bestD, AI.reason, arr) : null;
       const pins = scored.map((l) => ({
-        no: l.no, x: l.map.x - 24, y: l.map.y - 44,
+        no: l.no, x: l.map.x - 24, y: l.map.y - 44, ...PW.badge(l, l.st),
         bg: PW.LEVELS[l.st.idx].bar, size: l.id === topId ? 40 : 34, icon: PW.LEVELS[l.st.idx].icon,
         aria: l.name + " " + l.stText + " " + l.costLabel, open: l.open
       }));
@@ -798,16 +811,16 @@ var Component = (function () {
       // ----- หน้ารายละเอียด -----
       const dl = scored.find((l) => l.id === (s.detailId != null ? s.detailId : bestId)) || bestD;
       let detailNote = "";
-      if (!AI) detailNote = "ทุกลานปิดในช่วง " + arr + " ลองเปลี่ยนเวลา";
+      if (!AI) detailNote = "ทุกสถานที่จอดปิดในช่วง " + arr + " ลองเปลี่ยนเวลา";
       else if (dl.st.closed) detailNote = dl.name + " ใช้ไม่ได้ในช่วง " + arr + " (" + dl.st.text.replace("⛔ ", "") + ") · AI เลือก " + bestD.name + " แทน";
-      else if (dl.id === bestId) detailNote = "AI เลือกลานนี้: " + AI.reason;
+      else if (dl.id === bestId) detailNote = "AI เลือกสถานที่จอดนี้: " + AI.reason;
       else {
         const parts = [];
         if (dl.cost != null && best.cost != null && dl.cost > best.cost) parts.push("แพงกว่า ฿" + (dl.cost - best.cost));
         if (dl.cost != null && best.cost != null && dl.cost < best.cost) parts.push("ถูกกว่า ฿" + (best.cost - dl.cost));
         if (dl.walk.minutes < best.walk.minutes) parts.push("เดินใกล้กว่า " + (best.walk.minutes - dl.walk.minutes) + " นาที");
         if (dl.walk.minutes > best.walk.minutes) parts.push("เดินไกลกว่า " + (dl.walk.minutes - best.walk.minutes) + " นาที");
-        detailNote = "AI เลือก " + best.name + " (" + AI.reason + ")" + (parts.length ? " · ลานนี้" + parts.join(" และ") : "");
+        detailNote = "AI เลือก " + best.name + " (" + AI.reason + ")" + (parts.length ? " · สถานที่จอดนี้" + parts.join(" และ") : "");
       }
       const dLevel = PW.LEVELS[dl.st.idx];
 
@@ -861,7 +874,7 @@ var Component = (function () {
         quiet: quietest ? PW.hhmm(quietest.h) + " (" + lvTxt(quietest) + ")" : "—",
         best: avL.access.value === "public" ? bestTime(avL, date, arrH) : "—",
         note: avNow.note || "", hasNote: !!avNow.note,
-        warn: !openHours.length ? avL.name + " ไม่เปิดให้บุคคลทั่วไป — ดูลานอื่นแทน"
+        warn: !openHours.length ? avL.name + " ไม่เปิดให้บุคคลทั่วไป — ดูสถานที่จอดอื่นแทน"
           : peakest.st.idx === 2 ? "ช่วง " + PW.hhmm(peakest.h) + " " + avL.name + " น่าจะเต็ม แนะนำให้มาก่อนเวลานี้ หรือเลือกที่จอดอื่นไว้สำรอง"
           : avL.name + " น่าจะมีที่ว่างตลอดวัน ช่วงที่คนเยอะที่สุดคือ " + PW.hhmm(peakest.h) + " (" + lvTxt(peakest) + ")"
       };
@@ -922,7 +935,7 @@ var Component = (function () {
       };
       const stats = [
         { k: "เลือกตามคำแนะนำ AI", v: trips.length ? Math.round((followedN / trips.length) * 100) + "%" : "—", bg: "#DDF2EA", fg: "#1B6E52" },
-        { k: "ลานที่ใช้บ่อยที่สุด", v: favLot ? favLot.short : "—", bg: "#E3F0FC", fg: "#1F5BB8" },
+        { k: "สถานที่จอดที่ใช้บ่อยที่สุด", v: favLot ? favLot.short : "—", bg: "#E3F0FC", fg: "#1F5BB8" },
         { k: "ค่าจอดเฉลี่ยต่อครั้ง", v: trips.length ? "฿" + hist.avg : "—", bg: "#FFF3D1", fg: "#6B4E00" }
       ];
       const learned = !trips.length ? "ยังไม่มีประวัติการจอด AI จะเรียนรู้หลังจากคุณเริ่มใช้งาน" : n3on
@@ -953,7 +966,7 @@ var Component = (function () {
       const dayDiff = (d) => Math.round((d - T0) / 86400000);
       const relWord = (n) => (n === 0 ? "วันนี้" : n === 1 ? "พรุ่งนี้" : n === 2 ? "มะรืนนี้" : n === -1 ? "เมื่อวาน" : "");
       const dayName = (d) => { const w = relWord(dayDiff(d)); return w ? w + " (" + PW.thDate(d) + ")" : PW.thDate(d) + " " + (d.getFullYear() + 543); };
-      const lotPlace = (id) => { const l = PW.lotById(id); return l.name.indexOf("ลานจอดรถ") === 0 ? "ลาน" + l.name.slice(8) : "ลาน" + l.name; };
+      const lotPlace = (id) => PW.lotById(id).name;
       const cleanTitle = closureTitle;
       // ข้อความสั้นของประกาศ เช่น "ถ.ราชดำเนินใน ปิด 06:00–12:00"
       const shortPart = (c) => (c.type === "ปิดถนน"
@@ -980,8 +993,8 @@ var Component = (function () {
         const regs = favs.map((f) => f.regularLot).filter(Boolean).concat([U.regularLot]);
         const hit = regs.find((r) => ids.indexOf(r) !== -1);
         if (hit) return "ที่จอดประจำของคุณ (" + PW.lotById(hit).name + ") ได้รับผลกระทบ";
-        if (cs.some((c) => c.closedLots.some((id) => nearFav.indexOf(id) !== -1))) return "ลานรอบ" + U.favoritePlace + " (สถานที่โปรด) ได้รับผลกระทบ";
-        if (plannedLot && ids.indexOf(plannedLot) !== -1) return "ลานในแผนเดินทางของคุณได้รับผลกระทบ";
+        if (cs.some((c) => c.closedLots.some((id) => nearFav.indexOf(id) !== -1))) return "สถานที่จอดรอบ" + U.favoritePlace + " (สถานที่โปรด) ได้รับผลกระทบ";
+        if (plannedLot && ids.indexOf(plannedLot) !== -1) return "สถานที่จอดในแผนเดินทางของคุณได้รับผลกระทบ";
         if (!favs.length) return "ประกาศในย่านท่าพระจันทร์";
         return allArea ? "คุณเลือกรับทุกประกาศในย่านท่าพระจันทร์" : "";
       };
@@ -989,7 +1002,7 @@ var Component = (function () {
         .sort((a, b) => (a.st.idx - b.st.idx) || (a.l.walk.minutes - b.l.walk.minutes))[0] || null;
       const recText = (d, h) => {
         const r = recommendFor(d, h);
-        if (!r) return "ทุกลานปิด ลองเปลี่ยนเวลา";
+        if (!r) return "ทุกสถานที่จอดปิด ลองเปลี่ยนเวลา";
         const bt = bestTime(r.l, d, h);
         const m = /ก่อน (\d\d):(\d\d)/.exec(bt);
         const soon = m && (+m[1] * 60 + +m[2]) - h * 60 <= 180; // บอกเวลาเฉพาะเมื่อใกล้เวลาที่จะไป
@@ -1061,7 +1074,7 @@ var Component = (function () {
       const ann = {
         dateLabel: dayName(annG.date), past: annDD < 0,
         items: annG.items.map((c) => ({
-          title: closureTitle(c), type: c.cancelled ? "ยกเลิกแล้ว" : c.urgent ? "ด่วน · " + c.type : c.type,
+          title: closureTitle(c), type: c.cancelled ? "ยกเลิกแล้ว" : c.urgent ? "ด่วน · " + typeLabel(c.type) : typeLabel(c.type),
           typeBg: c.cancelled ? "#DDF2EA" : TYPE_COL[c.type][0], typeFg: c.cancelled ? "#1B6E52" : TYPE_COL[c.type][1],
           when: rangeText(c),
           area: c.area, roads: c.roads.length ? c.roads.join(" · ") : "ไม่ได้ระบุ",
@@ -1071,7 +1084,7 @@ var Component = (function () {
           note: c.note || "", hasNote: !!c.note && c.source === "real"
         })),
         hasRec: !!annRec,
-        rec: annRec ? annRec.l.name + " " + PW.LEVELS[annRec.st.idx].icon + " " + PW.LEVELS[annRec.st.idx].word + " · ช่วง " + U.usualTime : "ทุกลานปิดช่วง " + U.usualTime,
+        rec: annRec ? annRec.l.name + " " + PW.LEVELS[annRec.st.idx].icon + " " + PW.LEVELS[annRec.st.idx].word + " · ช่วง " + U.usualTime : "ทุกสถานที่จอดปิดช่วง " + U.usualTime,
         recTime: annRec ? bestTime(annRec.l, annG.date, usualH) : "",
         compare: () => set({ screen: "compare", planReady: true, timeChosen: true, dest: U.favoritePlace, dayOffset: annDD, arrH: usualH, dayPicker: false }),
         calendar: groupList.map((g) => {
@@ -1141,7 +1154,7 @@ var Component = (function () {
       const homeRecs = homeNext.map((x, i) => {
         const L = PW.LEVELS[x.st.idx], col = PW.stColor(x.st.idx), tg = reasonTag(x);
         return {
-          no: i + 1, color: col[0], ink: col[1], name: x.name,
+          no: i + 1, color: col[0], ink: col[1], name: x.name, ...PW.badge(x, x.st),
           stText: L.icon + " " + L.word + " · " + PW.minToStr(planM), stBg: L.bg, stFg: L.fg, bestTime: bestTime(x, homeDate, planH), hasBestTime: !!bestTime(x, homeDate, planH), userReport: Cloud.reportLine(x.id), hasUserReport: !!Cloud.reportLine(x.id), 
           meta: walkText(x) + " · " + PW.money(x.cost) + (x.cost == null ? "" : " / " + hours + " ชม."),
           tag: tg.t, tagBg: tg.bg, tagFg: tg.fg, border: "1px solid #E4E9F2",
@@ -1212,7 +1225,7 @@ var Component = (function () {
           const rest = [priceWord(firstHr(l)), walkWord(l), usualWord(l.avgD)].filter((x) => x !== main).join(" · ");
           const st = lotStatus(l, T0, nowHf);
           return {
-            id: l.id, name: l.name, main: main, rest: rest, now: nowLine(l),
+            id: l.id, name: l.name, main: main, rest: rest, now: nowLine(l), ...PW.badge(l, st),
             nowFg: st.closed ? "#9E2A4D" : "#475467",
             hasTag: i === 0 && !l.down, border: i === 0 && !l.down ? "2px solid #3F7FE0" : "1px solid #E4E9F2",
             open: () => set({ screen: "detail", detailId: l.id, planReady: false, dayOffset: 0, arrH: nowHf, picker: null })
@@ -1312,7 +1325,7 @@ var Component = (function () {
       const repLot = s.report ? PW.lotById(s.report) : null;
       const sheetReport = repLot ? {
         name: repLot.name,
-        opts: ["ลานปิด", "ราคาผิด", "สถานะผิด", "อื่น ๆ"].map((o) => ({ t: o, pick: () => { set({ report: null }); this.flash("ขอบคุณ! ส่งรายงาน “" + o + "” ของ " + repLot.name + " แล้ว"); } })),
+        opts: ["สถานที่จอดปิด", "ราคาผิด", "สถานะผิด", "อื่น ๆ"].map((o) => ({ t: o, pick: () => { set({ report: null }); this.flash("ขอบคุณ! ส่งรายงาน “" + o + "” ของ " + repLot.name + " แล้ว"); } })),
         close: () => set({ report: null })
       } : null;
       // วันนี้เปิด/ปิด สำหรับหน้ารายละเอียด (ข้อ 28)
@@ -1395,11 +1408,11 @@ var Component = (function () {
           leavePush = tm ? ext(base, {
             when: (relWord(dd2) || PW.thDate(ld)) + " " + PW.minToStr(Math.max(0, arriveBy - tm - 10)),
             title: "ออก " + PW.minToStr(Math.max(0, Math.floor((arriveBy - tm) / 5) * 5)) + " จะได้จอด " + pick.l.name + " " + L.icon + " ทัน " + tag,
-            body: "เดินทาง " + tm + " นาที + เดินจากลาน " + walk + " นาที · " + fav0.place
+            body: "เดินทาง " + tm + " นาที + เดินจากที่จอด " + walk + " นาที · " + fav0.place
           }) : ext(base, {
             when: (relWord(dd2) || PW.thDate(ld)) + " " + PW.minToStr(Math.max(0, arriveBy - 60)),
             title: "ควรถึง " + pick.l.name + " ก่อน " + PW.minToStr(Math.max(0, arriveBy)) + " จะได้จอด " + L.icon,
-            body: "เดินจากลาน " + walk + " นาที ถึง " + fav0.place + " ทัน " + tag,
+            body: "เดินจากที่จอด " + walk + " นาที ถึง " + fav0.place + " ทัน " + tag,
             hasLink: true, linkText: "ใส่เวลาเดินทางเพื่อให้บอกเวลาออกจากบ้าน", link: () => openFavSheet(fav0)
           });
         }
@@ -1411,7 +1424,7 @@ var Component = (function () {
       const yearTotal = yearMonths.reduce((a, m) => a + m.v, 0);
       const yMax = Math.max.apply(null, yearMonths.map((m) => m.v));
       const csvCell = (v) => '"' + String(v).replace(/"/g, '""') + '"';
-      const csv = "﻿" + [["วันที่", "เวลา", "ปลายทาง", "ลานจอด", "ชั่วโมง", "ค่าจอด (บาท)"].map(csvCell).join(",")]
+      const csv = "﻿" + [["วันที่", "เวลา", "ปลายทาง", "สถานที่จอด", "ชั่วโมง", "ค่าจอด (บาท)"].map(csvCell).join(",")]
         .concat(trips.map((tr) => { const l = PW.lotById(tr.lotId); return [tr.d, tr.time, tr.place, l ? l.name : tr.lotId, tr.hrs, tr.cost].map(csvCell).join(","); }))
         .concat(["", [csvCell("เดือน (" + (Y.year + 543) + ")"), csvCell("ค่าใช้จ่ายรวม (บาท)")].join(",")])
         .concat(yearMonths.map((m) => [m.m, m.v].map(csvCell).join(","))).join("\n");
@@ -1849,7 +1862,7 @@ var Component = (function () {
           avail: () => set({ screen: "avail", avLot: dl.id }),
         }),
         detailNote: detailNote,
-        simLot: ext(simL, { color: simCol[0], ink: simCol[1], no: PW.lotNo(simL) }),
+        simLot: ext(simL, { color: simCol[0], ink: simCol[1], no: PW.lotNo(simL) }, PW.badge(simL, lotStatus(simL, date, arrH))),
         simLots: PRICED.map((l) => ext({ name: l.short }, this.chip(l.id === simId), { pick: () => set({ simLot: l.id }) })),
         simHead: PRICED.map((l) => ({ name: l.short })),
         simCols: "repeat(" + (PRICED.length + 1) + ", minmax(0, 1fr))",
@@ -1859,7 +1872,7 @@ var Component = (function () {
         simInsight: "ที่ " + hours + " ชม. " + nowCheap.name + " ถูกที่สุด (" + PW.money(nowCheap.c) + ")",
         simChange: simChange,
         simOpen: () => set({ screen: "detail", detailId: simId }),
-        avLot: ext(avL, { color: avCol[0], ink: avCol[1], no: PW.lotNo(avL) }),
+        avLot: ext(avL, { color: avCol[0], ink: avCol[1], no: PW.lotNo(avL) }, PW.badge(avL, avNow)),
         avLots: LOTS.map((l) => ext({ name: l.short }, this.chip(l.id === avId), { pick: () => set({ avLot: l.id }) })),
         avBars: avBars, av: av,
         histTitle: htab === "month" ? "สรุปค่าใช้จ่ายรายเดือน" : htab === "year" ? "สรุปค่าใช้จ่ายทั้งปี" : "ประวัติการจอดรถ",

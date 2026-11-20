@@ -201,6 +201,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     </div>
     <sc-for list="{{home.recs.top}}" as="r" hint-placeholder-count="3">
     <button type="button" onClick="{{r.open}}" style="border: {{r.border}}; background: #FFFFFF; color: #344054; font: inherit; cursor: pointer; text-align: left; border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; gap: 10px">
+      <span class="avatar" role="img" aria-label="{{r.iconAria}}" style="width: 44px; height: 44px; box-sizing: border-box; background: {{r.iconBg}}; border: 2px solid {{r.iconBorder}}; font-size: 24px"><span aria-hidden="true" style="opacity: {{r.iconOp}}; line-height: 1">{{r.icon}}</span></span>
       <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
         <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{r.name}}</span><sc-if value="{{r.hasTag}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 600; background: #DDF2EA; color: #1B6E52; border-radius: 999px; padding: 1px 8px">แนะนำ</span></sc-if></span>
         <span class="disp" style="font-weight: 700; font-size: 16px; color: #1D2939">{{r.main}}</span>
@@ -224,6 +225,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <div class="topbar"><button type="button" onClick="{{back}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">{{home.recs.title}}</h1></div><button type="button" onClick="{{home.recs.change}}" class="btn-text" style="flex-shrink: 0">เปลี่ยน</button></div>
   <sc-for list="{{home.recs.all}}" as="r" hint-placeholder-count="6">
     <button type="button" onClick="{{r.open}}" style="border: {{r.border}}; background: #FFFFFF; color: #344054; font: inherit; cursor: pointer; text-align: left; border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; gap: 10px">
+      <span class="avatar" role="img" aria-label="{{r.iconAria}}" style="width: 44px; height: 44px; box-sizing: border-box; background: {{r.iconBg}}; border: 2px solid {{r.iconBorder}}; font-size: 24px"><span aria-hidden="true" style="opacity: {{r.iconOp}}; line-height: 1">{{r.icon}}</span></span>
       <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
         <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{r.name}}</span><sc-if value="{{r.hasTag}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 600; background: #DDF2EA; color: #1B6E52; border-radius: 999px; padding: 1px 8px">แนะนำ</span></sc-if></span>
         <span class="disp" style="font-weight: 700; font-size: 16px; color: #1D2939">{{r.main}}</span>
@@ -351,8 +353,8 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     </div>
     <sc-for list="{{pins}}" as="pin" hint-placeholder-count="6">
       <button type="button" onClick="{{pin.open}}" aria-label="{{pin.aria}}" style="position: absolute; left: {{pin.x}}px; top: {{pin.y}}px; width: 48px; height: 52px; padding: 0; border: none; background: transparent; cursor: pointer; display: flex; align-items: flex-start; justify-content: center">
-        <span style="width: {{pin.size}}px; height: {{pin.size}}px; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg); background: {{pin.bg}}; border: 3px solid #FFFFFF; box-shadow: 0 2px 6px rgba(30, 58, 110, 0.25); display: flex; align-items: center; justify-content: center; box-sizing: border-box">
-          <span style="transform: rotate(45deg); color: #FFFFFF; font-family: 'LINE Seed Sans TH', 'Noto Sans Thai', sans-serif; font-weight: 700; font-size: 15px">{{pin.no}}</span>
+        <span style="width: {{pin.size}}px; height: {{pin.size}}px; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg); background: #FFFFFF; border: 2px solid {{pin.iconBorder}}; box-shadow: 0 2px 6px rgba(30, 58, 110, 0.25); display: flex; align-items: center; justify-content: center; box-sizing: border-box; background-image: linear-gradient({{pin.iconBg}}, {{pin.iconBg}})">
+          <span aria-hidden="true" style="transform: rotate(45deg); font-size: 16px; line-height: 1; opacity: {{pin.iconOp}}">{{pin.icon}}</span>
         </span>
       </button>
     </sc-for>
@@ -363,7 +365,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <sc-for list="{{scored}}" as="lot" hint-placeholder-count="6">
     <div style="background: #FFFFFF; border: 1px solid #E4E9F2; border-radius: 18px; padding: 10px 12px 10px 14px; display: flex; align-items: center; gap: 10px">
       <button type="button" onClick="{{lot.open}}" style="border: none; background: transparent; color: #344054; font: inherit; cursor: pointer; text-align: left; padding: 0; display: flex; align-items: center; gap: 12px; flex-grow: 1; min-width: 0">
-        <span class="avatar" style="width: 38px; height: 38px; background: {{lot.color}}; color: {{lot.ink}}; font-size: 16px">{{lot.no}}</span>
+        <span class="avatar" role="img" aria-label="{{lot.iconAria}}" style="width: 38px; height: 38px; box-sizing: border-box; background: {{lot.iconBg}}; border: 2px solid {{lot.iconBorder}}; font-size: 22px"><span aria-hidden="true" style="opacity: {{lot.iconOp}}; line-height: 1">{{lot.icon}}</span></span>
         <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{lot.name}}</span><sc-if value="{{lot.hasTag}}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; font-weight: 600; background: {{lot.tagBg}}; color: {{lot.tagFg}}; border-radius: 999px; padding: 1px 8px">{{lot.tag}}</span></sc-if></span><span style="font-size: 12px; font-weight: 700; color: {{lot.stFg}}">{{lot.stText}}</span><span style="font-size: 12px; color: #667085">{{lot.sub2}}</span></span>
       </button>
       <a href="{{lot.mapsUrl}}" target="_blank" rel="noopener" onClick="{{lot.nav}}" class="navbtn" aria-label="นำทางไป {{lot.name}} ด้วย Google Maps"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #2F6BD0; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 11l18-8-8 18-2-8z"></path></svg>นำทาง</a>
@@ -402,7 +404,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <sc-for list="{{scored}}" as="lot" hint-placeholder-count="6">
     <div style="border: {{lot.border}}; background: #FFFFFF; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
       <button type="button" onClick="{{lot.open}}" style="border: none; background: transparent; color: #344054; font: inherit; cursor: pointer; text-align: left; padding: 0; display: flex; align-items: center; gap: 12px">
-        <span class="avatar" style="width: 44px; height: 44px; background: {{lot.color}}; color: {{lot.ink}}; font-size: 18px">{{lot.no}}</span>
+        <span class="avatar" role="img" aria-label="{{lot.iconAria}}" style="width: 44px; height: 44px; box-sizing: border-box; background: {{lot.iconBg}}; border: 2px solid {{lot.iconBorder}}; font-size: 24px"><span aria-hidden="true" style="opacity: {{lot.iconOp}}; line-height: 1">{{lot.icon}}</span></span>
         <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
           <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{lot.name}}</span><sc-if value="{{lot.hasTag}}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; font-weight: 600; background: {{lot.tagBg}}; color: {{lot.tagFg}}; border-radius: 999px; padding: 1px 8px">{{lot.tag}}</span></sc-if></span>
           <span class="stchip" style="background: {{lot.stBg}}; color: {{lot.stFg}}">{{lot.stText}}</span>
@@ -442,7 +444,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <div style="font-size: 15px; font-weight: 700; background: {{detail.dayStatus.bg}}; color: {{detail.dayStatus.fg}}; border-radius: 14px; padding: 12px 14px; line-height: 1.5">{{detail.dayStatus.t}}</div>
   <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px">
     <div style="display: flex; gap: 12px; align-items: center">
-      <span class="avatar" style="width: 52px; height: 52px; background: {{detail.color}}; color: {{detail.ink}}; font-size: 20px">{{detail.no}}</span>
+      <span class="avatar" role="img" aria-label="{{detail.iconAria}}" style="width: 52px; height: 52px; box-sizing: border-box; background: {{detail.iconBg}}; border: 2px solid {{detail.iconBorder}}; font-size: 28px"><span aria-hidden="true" style="opacity: {{detail.iconOp}}; line-height: 1">{{detail.icon}}</span></span>
       <div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0">
         <span class="disp" style="font-weight: 700; font-size: 19px; color: #1D2939">{{detail.name}}</span>
         <span style="font-size: 12px; color: #667085">{{detail.kind}}</span>
@@ -483,7 +485,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   </div>
   <sc-if value="{{detail.hasPlan}}" hint-placeholder-val="{{ true }}">
   <a href="{{detail.mapsUrl}}" target="_blank" rel="noopener" onClick="{{detail.nav}}" class="navbtn-primary"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M3 11l18-8-8 18-2-8z"></path></svg>นำทางด้วย Google Maps</a>
-  <button type="button" onClick="{{detail.others}}" class="btn-outline">ดูลานอื่นในเวลานี้</button>
+  <button type="button" onClick="{{detail.others}}" class="btn-outline">ดูสถานที่จอดอื่นในเวลานี้</button>
   </sc-if>
   <sc-if value="{{detail.noPlan}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{detail.planHere}}" class="btn-primary">วางแผนจอดที่นี่</button></sc-if>
 </div>
@@ -494,7 +496,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <div class="topbar"><button type="button" onClick="{{back}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">จำลองผลลัพธ์การจอด</h1></div></div>
   <div class="card" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; align-items: center; gap: 12px">
-      <span class="avatar" style="width: 44px; height: 44px; background: {{simLot.color}}; color: {{simLot.ink}}; font-size: 18px">{{simLot.no}}</span>
+      <span class="avatar" role="img" aria-label="{{simLot.iconAria}}" style="width: 44px; height: 44px; box-sizing: border-box; background: {{simLot.iconBg}}; border: 2px solid {{simLot.iconBorder}}; font-size: 24px"><span aria-hidden="true" style="opacity: {{simLot.iconOp}}; line-height: 1">{{simLot.icon}}</span></span>
       <span style="display: flex; flex-direction: column; flex-grow: 1"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{simLot.name}}</span><span class="disp" style="font-weight: 700; font-size: 17px; color: #2F6BD0">{{sim.total}} <span style="font-size: 13px; font-weight: 500; color: #667085">/ {{hours}} ชม.</span></span></span>
     </div>
     <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{simLots}}" as="o" hint-placeholder-count="5"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 13px; border-radius: 999px; min-height: 40px; padding: 0 12px; flex-grow: 1">{{o.name}}</button></sc-for></div>
@@ -524,7 +526,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
     </sc-for>
   </div>
   <div class="ai"><span class="ai-ico"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #1B6E52; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg></span><div class="ai-txt"><span style="font-weight: 700">AI วิเคราะห์แล้ว</span><span>{{simInsight}} {{simChange}}</span></div></div>
-  <button type="button" onClick="{{simOpen}}" class="btn-primary">ดูรายละเอียดลานนี้</button>
+  <button type="button" onClick="{{simOpen}}" class="btn-primary">ดูรายละเอียดสถานที่จอดนี้</button>
 </div>
 </sc-if>
 
@@ -533,7 +535,7 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   <div class="topbar"><button type="button" onClick="{{back}}" aria-label="ย้อนกลับ" class="back"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex-grow: 1; min-width: 0"><h1 class="title">ความน่าจะเป็นที่จอดเต็ม</h1></div></div>
   <div class="card" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; align-items: center; gap: 12px">
-      <span class="avatar" style="width: 44px; height: 44px; background: {{avLot.color}}; color: {{avLot.ink}}; font-size: 18px">{{avLot.no}}</span>
+      <span class="avatar" role="img" aria-label="{{avLot.iconAria}}" style="width: 44px; height: 44px; box-sizing: border-box; background: {{avLot.iconBg}}; border: 2px solid {{avLot.iconBorder}}; font-size: 24px"><span aria-hidden="true" style="opacity: {{avLot.iconOp}}; line-height: 1">{{avLot.icon}}</span></span>
       <span style="display: flex; flex-direction: column; flex-grow: 1"><span style="font-weight: 600; font-size: 15px; color: #1D2939">{{avLot.name}}</span><span style="font-size: 13px; color: #667085">{{av.headline}}</span></span>
     </div>
     <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{avLots}}" as="o" hint-placeholder-count="6"><button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font: inherit; font-weight: 600; cursor: pointer; font-size: 13px; border-radius: 999px; min-height: 40px; padding: 0 12px; flex-grow: 1">{{o.name}}</button></sc-for></div>
@@ -1029,8 +1031,8 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
       <div class="row"><span style="color: #667085; flex-shrink: 0">ช่วงเวลา</span><span style="font-weight: 700; text-align: right">{{it.when}}</span></div>
       <div class="row"><span style="color: #667085; flex-shrink: 0">บริเวณ</span><span style="text-align: right">{{it.area}}</span></div>
       <div class="row"><span style="color: #667085; flex-shrink: 0">ถนน</span><span style="text-align: right; font-size: 13px; line-height: 1.5">{{it.roads}}</span></div>
-      <div class="row"><span style="color: #667085; flex-shrink: 0">ลานที่ปิด</span><span style="text-align: right; font-weight: 700; color: #475467">⛔ {{it.closed}}</span></div>
-      <div class="row"><span style="color: #667085; flex-shrink: 0">ลานที่จะแน่นขึ้น</span><span style="text-align: right; font-weight: 700; color: #9E2A4D">↑ {{it.busier}}</span></div>
+      <div class="row"><span style="color: #667085; flex-shrink: 0">สถานที่จอดที่ปิด</span><span style="text-align: right; font-weight: 700; color: #475467">⛔ {{it.closed}}</span></div>
+      <div class="row"><span style="color: #667085; flex-shrink: 0">สถานที่จอดที่จะแน่นขึ้น</span><span style="text-align: right; font-weight: 700; color: #9E2A4D">↑ {{it.busier}}</span></div>
       
       
       
@@ -1111,12 +1113,12 @@ body{display:flex;align-items:center;justify-content:center;overflow:hidden}
   
   <div class="card" style="padding: 4px 14px; display: flex; flex-direction: column">
     <button type="button" onClick="{{goAnn}}" style="border: none; border-bottom: 1px solid #EEF2F7; background: transparent; color: #344054; font: inherit; cursor: pointer; min-height: 56px; padding: 0; display: flex; align-items: center; gap: 12px; text-align: left"><span style="flex-grow: 1; font-size: 15px">ดูประกาศปิดถนน / ปิดพื้นที่</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #98A2B3; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M9 5l7 7-7 7"></path></svg></button>
-    <button type="button" onClick="{{helpReport}}" style="border: none; background: transparent; color: #344054; font: inherit; cursor: pointer; min-height: 56px; padding: 0; display: flex; align-items: center; gap: 12px; text-align: left"><span style="flex-grow: 1; font-size: 15px">แจ้งข้อมูลผิด (ลานปิด / ราคาผิด / สถานะผิด)</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #98A2B3; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M9 5l7 7-7 7"></path></svg></button>
+    <button type="button" onClick="{{helpReport}}" style="border: none; background: transparent; color: #344054; font: inherit; cursor: pointer; min-height: 56px; padding: 0; display: flex; align-items: center; gap: 12px; text-align: left"><span style="flex-grow: 1; font-size: 15px">แจ้งข้อมูลผิด (สถานที่จอดปิด / ราคาผิด / สถานะผิด)</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex-shrink: 0; fill: none; stroke: #98A2B3; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="M9 5l7 7-7 7"></path></svg></button>
   </div>
   <div class="label">คำถามที่พบบ่อย</div>
   <div class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6">
     <div><b>สถานะ 🟢 🟡 🔴 หมายถึงอะไร?</b><br>แอปไม่ได้นับช่องว่างแบบเรียลไทม์ แต่คาดการณ์ความหนาแน่นเป็น 3 ระดับ: น่าจะว่าง · ลุ้น · น่าจะเต็ม และ ⛔ ปิด</div>
-    <div><b>ถ้าเจอลานปิดหรือราคาไม่ตรง?</b><br>กด “แจ้งข้อมูลผิด” บนการ์ดหรือหน้ารายละเอียด</div>
+    <div><b>ถ้าเจอสถานที่จอดปิดหรือราคาไม่ตรง?</b><br>กด “แจ้งข้อมูลผิด” บนการ์ดหรือหน้ารายละเอียด</div>
   </div>
 </div>
 </sc-if>
