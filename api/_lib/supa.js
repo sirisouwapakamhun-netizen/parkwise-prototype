@@ -7,6 +7,15 @@ const PHONE_DOMAIN = "phone.parkwise.local";
 const MOCK_OTP = "123456"; // OTP จำลองของเบอร์โทร (prototype · ระบุใน README เท่านั้น)
 
 function serviceKey() { return process.env.SUPABASE_SERVICE_ROLE_KEY || ""; }
+// ชนิดของ key (ไม่ใช่ค่า) ใช้บอกปัญหาตอนตั้งค่าผิด: sb_secret / sb_publishable / jwt:<role>
+function keyKind() {
+  const k = serviceKey();
+  if (!k) return "empty";
+  if (/^sb_secret_/.test(k)) return "sb_secret";
+  if (/^sb_publishable_/.test(k)) return "sb_publishable";
+  if (/^eyJ/.test(k)) { try { return "jwt:" + JSON.parse(Buffer.from(k.split(".")[1], "base64url").toString()).role; } catch (e) { return "jwt:?"; } }
+  return "other";
+}
 // key แบบใหม่ (sb_secret_…) ส่งใน apikey อย่างเดียว · service_role แบบเดิม (JWT) ส่งทั้งสองหัว
 function adminHeaders(extra) {
   const k = serviceKey();
@@ -59,4 +68,4 @@ function admin(path, opts) {
   return fetch(SUPABASE_URL + "/auth/v1/admin/" + path, Object.assign({}, opts, { headers: adminHeaders({ "Content-Type": "application/json" }) }));
 }
 
-module.exports = { SUPABASE_URL, ANON_KEY, DEMO_EMAIL, MOCK_OTP, serviceKey, adminHeaders, send, jsonBody, normPhone, phoneKey, phoneEmail, clientIp, rest, rateLimited, profileByPhone, admin };
+module.exports = { keyKind, SUPABASE_URL, ANON_KEY, DEMO_EMAIL, MOCK_OTP, serviceKey, adminHeaders, send, jsonBody, normPhone, phoneKey, phoneEmail, clientIp, rest, rateLimited, profileByPhone, admin };

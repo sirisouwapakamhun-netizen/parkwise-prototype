@@ -24,6 +24,6 @@ module.exports = async (req, res) => {
     if (!up.ok) return S.send(res, 502, { error: "update_failed" });
     return S.send(res, 200, { ok: true });
   } catch (e) {
-    return S.send(res, 502, { error: "upstream_error", stage: String((e && e.message) || "").slice(0, 60) }); // ขั้นที่ล้มเหลว + HTTP status (ไม่มีข้อมูลลับ)
+    return S.send(res, 502, { error: "upstream_error", stage: String((e && e.message) || "").slice(0, 60), key: S.keyKind() }); // ขั้นที่ล้มเหลว + HTTP status (ไม่มีข้อมูลลับ)
   }
 };
