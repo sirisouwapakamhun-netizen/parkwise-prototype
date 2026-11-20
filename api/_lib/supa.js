@@ -6,7 +6,7 @@ const DEMO_EMAIL = "demo@parkwise.app";
 const PHONE_DOMAIN = "phone.parkwise.local";
 const MOCK_OTP = "123456"; // OTP จำลองของเบอร์โทร (prototype · ระบุใน README เท่านั้น)
 
-function serviceKey() { return process.env.SUPABASE_SERVICE_ROLE_KEY || ""; }
+function serviceKey() { return String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim().replace(/^["']|["']$/g, ""); } // ตัดช่องว่าง/ขึ้นบรรทัด/เครื่องหมายคำพูดที่ติดมาตอนวาง
 // ชนิดของ key (ไม่ใช่ค่า) ใช้บอกปัญหาตอนตั้งค่าผิด: sb_secret / sb_publishable / jwt:<role>
 function keyKind() {
   const k = serviceKey();

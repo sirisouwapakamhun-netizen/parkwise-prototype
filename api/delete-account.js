@@ -17,7 +17,7 @@ function send(res, status, body) {
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim().replace(/^["']|["']$/g, "");
   if (!serviceKey) return send(res, 500, { error: "server_not_configured" });
 
   const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || "");
